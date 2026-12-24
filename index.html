@@ -190,6 +190,34 @@
         #home-saved-count.hidden{display:none}
         .home-continue{margin-top:18px;padding:10px 16px;border-radius:9999px;color:#f5d9e2;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px;max-width:88vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         @media (hover:hover){.home-continue:hover{color:#fff}}
+        /* Googleアカウント／クラウド同期（ホーム画面） */
+        .home-account{width:min(430px,88vw);margin-top:22px}
+        .google-login-btn{display:flex;align-items:center;justify-content:center;gap:11px;width:100%;min-height:52px;padding:12px 18px;border-radius:14px;background:#fff;color:#1f2937;font-size:15px;font-weight:800;box-shadow:0 10px 24px rgba(0,0,0,.38);transition:background-color .15s,transform .15s,opacity .15s}
+        .google-login-btn:active{transform:scale(.98)}
+        .google-login-btn:disabled{cursor:not-allowed;opacity:.62;transform:none}
+        @media (hover:hover){.google-login-btn:not(:disabled):hover{background:#f1f5f9}}
+        .google-login-btn:focus-visible,.home-logout-btn:focus-visible,#sync-status-pill:focus-visible{outline:3px solid #fff;outline-offset:3px}
+        .home-sync-status{margin-top:9px;font-size:12px;line-height:1.55;color:#f5d9e2}
+        .home-user-card{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;background:rgba(2,6,23,.48);border:1px solid rgba(238,185,65,.55);text-align:left}
+        .home-user-avatar{width:42px;height:42px;border-radius:9999px;object-fit:cover;flex-shrink:0;background:#ee8323}
+        .home-user-avatar.hidden{display:none}
+        .home-user-initial{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:9999px;flex-shrink:0;background:#ee8323;color:#fff;font-size:17px;font-weight:900}
+        .home-user-initial.hidden{display:none}
+        .home-user-main{flex:1;min-width:0}
+        .home-user-name{font-size:14px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .home-user-sync{margin-top:2px;font-size:11.5px;line-height:1.45;color:#f5d9e2}
+        .home-logout-btn{flex-shrink:0;padding:9px 12px;border-radius:9999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.42);color:#fff;font-size:12px;font-weight:800}
+        @media (hover:hover){.home-logout-btn:hover{background:rgba(255,255,255,.22)}}
+        /* 作戦盤ヘッダーの同期状態 */
+        #sync-status-pill{display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:9999px;background:#020617;border:1px solid #334155;color:#cbd5e1;font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0;transition:background-color .15s}
+        @media (hover:hover){#sync-status-pill:hover{background:#1e293b;color:#fff}}
+        .sync-status-dot{width:8px;height:8px;border-radius:9999px;background:#64748b;flex-shrink:0}
+        #sync-status-pill[data-state="synced"] .sync-status-dot{background:#61b12d}
+        #sync-status-pill[data-state="syncing"] .sync-status-dot{background:#309ad9}
+        #sync-status-pill[data-state="pending"] .sync-status-dot{background:#eeb941}
+        #sync-status-pill[data-state="offline"] .sync-status-dot,#sync-status-pill[data-state="error"] .sync-status-dot,#sync-status-pill[data-state="unavailable"] .sync-status-dot{background:#d13936}
+        @media (max-width:720px){#sync-status-pill{padding:6px 8px;font-size:10.5px}.home-account{margin-top:18px}.google-login-btn{min-height:50px}}
+        @media (max-width:560px){.home-user-card{flex-wrap:wrap}.home-user-main{flex:1 1 calc(100% - 54px)}.home-logout-btn{flex:1}}
         /* 新規作成の確認ダイアログ（confirm()は使わない） */
         #home-confirm{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,.72)}
         #home-confirm.is-open{display:flex}
@@ -282,6 +310,27 @@
                     <span id="home-saved-count" class="hidden">0</span>
                 </button>
             </div>
+            <div class="home-account" aria-live="polite">
+                <div id="home-account-signed-out">
+                    <button type="button" id="btn-google-login" class="google-login-btn" onclick="signInWithGoogle()" disabled>
+                        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>
+                        <span id="google-login-label">ログイン状態を確認中…</span>
+                    </button>
+                    <div id="home-sync-status" class="home-sync-status">Googleでログインすると、複数端末で同じPLAYBOOKを開けます。</div>
+                </div>
+                <div id="home-account-signed-in" class="hidden">
+                    <div class="home-user-card">
+                        <img id="home-user-avatar" class="home-user-avatar hidden" alt="" referrerpolicy="no-referrer">
+                        <div id="home-user-initial" class="home-user-initial" aria-hidden="true">G</div>
+                        <div class="home-user-main">
+                            <div id="home-user-name" class="home-user-name">Googleアカウント</div>
+                            <div id="home-user-sync-status" class="home-user-sync">同期状態を確認中…</div>
+                        </div>
+                        <button type="button" id="btn-sync-now" class="home-logout-btn" onclick="manualSyncNow()">今すぐ同期</button>
+                        <button type="button" id="btn-google-logout" class="home-logout-btn" onclick="signOutGoogle()">ログアウト</button>
+                    </div>
+                </div>
+            </div>
             <button type="button" id="home-btn-continue" class="home-continue" onclick="continueFromHome()">作戦盤を開く</button>
         </div>
     </section>
@@ -355,8 +404,13 @@
             </button>
         </div>
 
-        <!-- 右：PDF書き出し・設定（JSONは設定の中） -->
+        <!-- 右：同期状態・PDF書き出し・設定（JSONは設定の中） -->
         <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="sync-status-pill" data-state="loading" onclick="showHomeScreen()"
+                title="同期状態（タップでホームのアカウント欄へ）" aria-label="同期状態を確認中。タップでホーム画面へ">
+                <span class="sync-status-dot" aria-hidden="true"></span>
+                <span id="sync-status-label">確認中</span>
+            </button>
             <button onclick="exportCourtPDF()"
                 class="px-2.5 py-1.5 rounded-xl bg-[#309ad9] hover:bg-[#2684bd] text-xs font-bold text-white shadow transition-all flex items-center gap-1.5"
                 title="現在のコートをPDFで保存">
@@ -625,6 +679,9 @@
         </button>
         <input type="file" id="json-file-input" accept=".json" class="hidden" onchange="importPlaybookJSON(event)">
         <p class="settings-note">現在のプレー・保存済みPLAYBOOK・プリセット上書き・DHOマークを含む全体を1ファイルで保存／復元します。</p>
+        <div class="settings-section">クラウド同期</div>
+        <p id="settings-sync-status" class="settings-note" style="margin-top:0">ログイン状態を確認中…</p>
+        <p class="settings-note">ログイン／ログアウトはホーム画面のアカウント欄から行えます。JSONを読み込んだプレーも、ログイン中は同期対象になります。</p>
     </div>
 
     <!-- 保存済みPLAYBOOK Slide Over（左ドロワー） -->
@@ -704,6 +761,14 @@
 
         let frames = [];
         let savedPlaybooks = []; // 一覧に保存したプレー（JSON保存/読込にも含める）
+        let playbookTombstones = []; // 削除済みプレーの墓標（他端末で復活させない）
+        // 端末内キャッシュの所有アカウント。未ログインで作ったデータは初回ログイン時に移行し、
+        // 別アカウントへ切り替えた時は前の人のデータを混ぜない。
+        const SAVED_PLAYBOOKS_KEY = 'playbook-for-namikoshi:saved-playbooks:v1';
+        const PLAYBOOK_TOMBSTONES_KEY = 'playbook-for-namikoshi:playbook-tombstones:v1';
+        const LOCAL_DATA_OWNER_KEY = 'playbook-for-namikoshi:local-data-owner:v1';
+        const LOCAL_ACCOUNT_CACHE_PREFIX = 'playbook-for-namikoshi:account-cache:v1:';
+        let localDataOwnerUid = loadLocalDataOwnerUid();
         let editingPlaybookId = null; // ドロワーから読み込んだ編集中プレーのid（保存時はこの項目を上書き）
         let playbookDrawerOpen = false; // ドロワーの目標状態（開き切る／閉じ切る）
         let playbookDrawerProgress = 0; // 0=閉、1=開（ドラッグ中は中間値でタブと一緒に追従）
@@ -749,6 +814,9 @@
             canvas = document.getElementById('court-canvas');
             ctx = canvas.getContext('2d');
 
+            // 端末内キャッシュ（保存済みプレー・削除墓標）を先に復元する。
+            // Firebaseの読み込みは作戦盤の初期化を待たせない。
+            loadLocalPlaybookState();
             buildEntityPalette();
             buildPresetButtons();
             renderSavedPlaybooksList();
@@ -790,6 +858,8 @@
             resizeCourtCanvas();
             // 初期レイアウトが確定する前のサイズで描いて見切れるのを防ぐ
             requestAnimationFrame(() => resizeCourtCanvas());
+            // Googleログイン／Firestore同期（失敗しても作戦盤は従来どおり使える）
+            initFirebaseSync();
         });
 
         // ==========================================
@@ -2865,8 +2935,10 @@
 
         // ユーザーが上書きしたプリセット配置（localStorageに永続化し、再読み込み後も使う）
         const PRESET_OVERRIDES_KEY = 'playbook-for-namikoshi:preset-overrides:v1';
+        const PRESET_OVERRIDES_UPDATED_AT_KEY = 'playbook-for-namikoshi:preset-overrides-updated-at:v1';
         let selectedPresetId = null;
         let presetOverrides = loadPresetOverrides();
+        let presetOverridesUpdatedAt = loadPresetOverridesUpdatedAt();
 
         function sanitizePresetEntities(entities) {
             if (!Array.isArray(entities)) return null;
@@ -2902,13 +2974,28 @@
             }
         }
 
+        function loadPresetOverridesUpdatedAt() {
+            try {
+                const value = Number(localStorage.getItem(PRESET_OVERRIDES_UPDATED_AT_KEY));
+                return Number.isFinite(value) && value > 0 ? value : 0;
+            } catch (err) {
+                return 0;
+            }
+        }
+
         function persistPresetOverrides() {
             try {
                 localStorage.setItem(PRESET_OVERRIDES_KEY, JSON.stringify(presetOverrides));
+                localStorage.setItem(PRESET_OVERRIDES_UPDATED_AT_KEY, String(presetOverridesUpdatedAt || 0));
                 return true;
             } catch (err) {
                 return false;
             }
+        }
+
+        // プリセット上書き全体の更新時刻を進める（端末間のlast-write-wins用）
+        function touchPresetOverrides() {
+            presetOverridesUpdatedAt = Math.max(Date.now(), (presetOverridesUpdatedAt || 0) + 1);
         }
 
         // PRESETS 配列からプリセットボタンを生成する（配列に足すだけでボタンが増える）
@@ -3006,10 +3093,12 @@
                 return;
             }
             presetOverrides[preset.id] = cloneFrameData(entities);
+            touchPresetOverrides();
             const persisted = persistPresetOverrides();
             updatePresetUI();
+            queuePresetCloudSync();
             showToast(persisted
-                ? '「' + preset.name + '」を現在の配置で上書き保存しました'
+                ? '「' + preset.name + '」を現在の配置で上書き保存しました' + cloudSyncToastSuffix()
                 : '「' + preset.name + '」を上書きしました（保存領域に書き込めませんでした）');
         }
 
@@ -3297,6 +3386,7 @@
         function saveCurrentPlayToList(asNew = false) {
             const meta = getPlayMetadata();
             const existing = asNew ? null : getEditingEntry();
+            const nowMs = Math.max(Date.now(), existing ? (playbookEntryUpdatedAtMs(existing) + 1) : 0);
             const data = {
                 name: meta.name || (existing && existing.name) || ('無題のプレー ' + (savedPlaybooks.length + 1)),
                 season: meta.season,
@@ -3304,23 +3394,33 @@
                 series: meta.series,
                 courtView,
                 oobPadding,
-                frames: normalizeFrames(cloneFrameData(frames))
+                frames: normalizeFrames(cloneFrameData(frames)),
+                updatedAt: new Date(nowMs).toISOString(),
+                updatedAtMs: nowMs
             };
             if (existing) {
-                Object.assign(existing, data, { updatedAt: new Date().toISOString() });
+                Object.assign(existing, data);
+                // 同じIDの墓標が残っていたら、今回の保存が新しいので取り除く
+                playbookTombstones = playbookTombstones.filter(t => t.id !== existing.id);
+                const persisted = persistLocalPlaybookState();
                 renderSavedPlaybooksList();
                 updateEditingUI();
-                showToast('「' + existing.name + '」を上書き保存しました');
+                queuePlaybookEntryCloudSync(existing);
+                showToast('「' + existing.name + '」を上書き保存しました'
+                    + (persisted ? cloudSyncToastSuffix() : '（端末内保存に書き込めませんでした）'));
                 return;
             }
             const entry = Object.assign({
-                id: 'play_' + Date.now() + '_' + Math.floor(Math.random() * 1000)
-            }, data, { savedAt: new Date().toISOString() });
+                id: 'play_' + nowMs + '_' + Math.floor(Math.random() * 100000)
+            }, data, { savedAt: new Date(nowMs).toISOString() });
             savedPlaybooks.unshift(entry);
             editingPlaybookId = entry.id;
+            const persisted = persistLocalPlaybookState();
             renderSavedPlaybooksList();
             updateEditingUI();
-            showToast('「' + entry.name + '」を' + (asNew ? '新規として保存しました' : '一覧に保存しました'));
+            queuePlaybookEntryCloudSync(entry);
+            showToast('「' + entry.name + '」を' + (asNew ? '新規として保存しました' : '一覧に保存しました')
+                + (persisted ? cloudSyncToastSuffix() : '（端末内保存に書き込めませんでした）'));
         }
 
         function loadSavedPlaybook(id) {
@@ -3352,10 +3452,17 @@
         function deleteSavedPlaybook(id) {
             const entry = savedPlaybooks.find(pb => pb.id === id);
             savedPlaybooks = savedPlaybooks.filter(pb => pb.id !== id);
+            // 即時deleteではなく墓標を残し、他端末・オフライン復帰時に復活させない
+            const deletedAt = Math.max(Date.now(), entry ? (playbookEntryUpdatedAtMs(entry) + 1) : 0);
+            const tombstone = { id, deleted: true, deletedAt, updatedAt: deletedAt, updatedAtMs: deletedAt };
+            playbookTombstones = playbookTombstones.filter(t => t.id !== id);
+            playbookTombstones.push(tombstone);
             if (editingPlaybookId === id) editingPlaybookId = null;
+            persistLocalPlaybookState();
             renderSavedPlaybooksList();
             updateEditingUI();
-            if (entry) showToast('「' + entry.name + '」を一覧から削除しました');
+            queuePlaybookTombstoneCloudSync(tombstone);
+            if (entry) showToast('「' + entry.name + '」を一覧から削除しました' + cloudSyncToastSuffix());
         }
 
         function populateFilterOptions(selectId, values, placeholder) {
@@ -3407,7 +3514,7 @@
             if (savedPlaybooks.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'saved-empty';
-                empty.textContent = 'まだ保存されたプレーはありません。上の「現在のプレーを一覧に保存」で追加できます。設定のJSON保存にも一覧が含まれます。';
+                empty.textContent = 'まだ保存されたプレーはありません。上の「現在のプレーを一覧に保存」で追加できます。Googleログイン中は他端末にも同期されます。';
                 list.appendChild(empty);
                 return;
             }
@@ -3461,6 +3568,1150 @@
         }
 
         // ==========================================
+        // 11.7 Googleログイン・Firestore同期
+        // ==========================================
+        // Firebaseの公開識別子（秘密鍵ではない）。データ本体は
+        // users/{uid}/... 配下だけに置き、Firestoreルールで本人だけに限定する。
+        const FIREBASE_CONFIG = {
+            apiKey: 'AIzaSyD3uPXCRI5uCrzYLbBDYQWLxkwWw6Bo9Bw',
+            authDomain: 'playbook-for-namikoshi.firebaseapp.com',
+            projectId: 'playbook-for-namikoshi',
+            storageBucket: 'playbook-for-namikoshi.firebasestorage.app',
+            messagingSenderId: '334060601526',
+            appId: '1:334060601526:web:79f22afd7cbf6134f8e617'
+        };
+        const FIREBASE_SDK_VERSION = '10.12.2';
+        const FIREBASE_SDK_BASE = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
+
+        let firebaseApp = null;
+        let firebaseAuth = null;
+        let firebaseDb = null;
+        let firebaseReady = false;
+        let firebaseInitStarted = false;
+        let authLoading = true;
+        let signingIn = false;
+        let signingOut = false;
+        let currentUser = null;
+        let syncPhase = 'loading'; // loading|unavailable|signed-out|syncing|synced|pending|offline|error
+        let syncInFlight = null;
+        let syncRerunRequested = false;
+        let syncRerunReason = 'online';
+        let pendingCloudWriteCount = 0;
+        let hasUnsyncedLocalChanges = false;
+        let lastSyncError = null;
+        let accountMessage = '';
+        let authEventSequence = 0;
+        let unsubscribePlaybooksSnapshot = null;
+        let unsubscribePresetsSnapshot = null;
+        let playbookSnapshotPending = false;
+        let presetSnapshotPending = false;
+        let lastRemoteEditingNoticeKey = '';
+        const cloudUploadAttempts = new Map();
+
+        // __SYNC_PURE_START__
+        function stableStringify(value) {
+            if (value === null || typeof value !== 'object') {
+                const text = JSON.stringify(value);
+                return text === undefined ? 'null' : text;
+            }
+            if (Array.isArray(value)) {
+                return '[' + value.map(stableStringify).join(',') + ']';
+            }
+            return '{' + Object.keys(value).sort().map(key =>
+                JSON.stringify(key) + ':' + stableStringify(value[key])
+            ).join(',') + '}';
+        }
+
+        function playbookCandidate(entry, tombstone, source) {
+            const entryCandidate = entry ? {
+                kind: 'entry', id: entry.id, source,
+                timestamp: Number(entry.updatedAtMs) || 0, entry
+            } : null;
+            const tombstoneCandidate = tombstone ? {
+                kind: 'tombstone', id: tombstone.id, source,
+                timestamp: Number(tombstone.deletedAt) || Number(tombstone.updatedAtMs) || 0,
+                tombstone
+            } : null;
+            if (entryCandidate && tombstoneCandidate) {
+                // 同時刻なら削除を優先し、削除済みプレーを復活させない
+                return tombstoneCandidate.timestamp >= entryCandidate.timestamp
+                    ? tombstoneCandidate : entryCandidate;
+            }
+            return entryCandidate || tombstoneCandidate;
+        }
+
+        function playbookCandidatesEqual(a, b) {
+            if (!a || !b || a.kind !== b.kind || a.id !== b.id) return false;
+            const aData = a.kind === 'entry' ? a.entry : a.tombstone;
+            const bData = b.kind === 'entry' ? b.entry : b.tombstone;
+            return stableStringify(aData) === stableStringify(bData);
+        }
+
+        // ローカルとクラウドのプレー／墓標をupdatedAtのlast-write-winsで統合する。
+        // 入力は正規化済み（entry.updatedAtMs / tombstone.deletedAt がミリ秒）であること。
+        function mergePlaybookCollections(localEntries, localTombstones, cloudEntries, cloudTombstones) {
+            const buildSide = (entries, tombstones, source) => {
+                const byId = new Map();
+                const put = (item, kind) => {
+                    if (!item || !item.id) return;
+                    if (!byId.has(item.id)) byId.set(item.id, { entry: null, tombstone: null });
+                    const slot = byId.get(item.id);
+                    const current = slot[kind];
+                    const itemTime = kind === 'entry'
+                        ? (Number(item.updatedAtMs) || 0)
+                        : (Number(item.deletedAt) || Number(item.updatedAtMs) || 0);
+                    const currentTime = current
+                        ? (kind === 'entry'
+                            ? (Number(current.updatedAtMs) || 0)
+                            : (Number(current.deletedAt) || Number(current.updatedAtMs) || 0))
+                        : -1;
+                    if (!current || itemTime >= currentTime) slot[kind] = item;
+                };
+                (entries || []).forEach(entry => put(entry, 'entry'));
+                (tombstones || []).forEach(tombstone => put(tombstone, 'tombstone'));
+                const candidates = new Map();
+                byId.forEach((slot, id) => {
+                    candidates.set(id, playbookCandidate(slot.entry, slot.tombstone, source));
+                });
+                return candidates;
+            };
+
+            const localById = buildSide(localEntries, localTombstones, 'local');
+            const cloudById = buildSide(cloudEntries, cloudTombstones, 'cloud');
+            const ids = new Set([...localById.keys(), ...cloudById.keys()]);
+            const entries = [];
+            const tombstones = [];
+            const uploads = [];
+            const changedFromCloudIds = [];
+            let adoptedEntryCount = 0;
+            let uploadedEntryCount = 0;
+            let uploadedTombstoneCount = 0;
+
+            ids.forEach(id => {
+                const local = localById.get(id) || null;
+                const cloud = cloudById.get(id) || null;
+                let winner = null;
+                if (local && cloud) {
+                    if (cloud.timestamp > local.timestamp) winner = cloud;
+                    else if (local.timestamp > cloud.timestamp) winner = local;
+                    else if (local.kind !== cloud.kind) winner = local.kind === 'tombstone' ? local : cloud;
+                    else winner = local; // 同時刻・同種で内容が違う場合はローカルを送って収束させる
+                } else {
+                    winner = local || cloud;
+                }
+                if (!winner) return;
+
+                if (winner.kind === 'entry') entries.push(JSON.parse(JSON.stringify(winner.entry)));
+                else tombstones.push(JSON.parse(JSON.stringify(winner.tombstone)));
+
+                if (winner.source === 'local' && !playbookCandidatesEqual(winner, cloud)) {
+                    if (winner.kind === 'entry') {
+                        uploads.push({ kind: 'entry', id, entry: JSON.parse(JSON.stringify(winner.entry)) });
+                        uploadedEntryCount++;
+                    } else {
+                        uploads.push({ kind: 'tombstone', id, tombstone: JSON.parse(JSON.stringify(winner.tombstone)) });
+                        uploadedTombstoneCount++;
+                    }
+                }
+                if (winner.source === 'cloud' && !playbookCandidatesEqual(winner, local)) {
+                    changedFromCloudIds.push(id);
+                    if (winner.kind === 'entry') adoptedEntryCount++;
+                }
+            });
+
+            entries.sort((a, b) => ((Number(b.updatedAtMs) || 0) - (Number(a.updatedAtMs) || 0))
+                || String(a.id).localeCompare(String(b.id)));
+            tombstones.sort((a, b) => ((Number(b.deletedAt) || 0) - (Number(a.deletedAt) || 0))
+                || String(a.id).localeCompare(String(b.id)));
+            return {
+                entries, tombstones, uploads, changedFromCloudIds,
+                adoptedEntryCount, uploadedEntryCount, uploadedTombstoneCount
+            };
+        }
+
+        // プリセット上書き全体をupdatedAtのlast-write-winsで統合する。
+        function mergePresetCollections(localOverrides, localUpdatedAt, cloudState) {
+            const local = {
+                overrides: JSON.parse(JSON.stringify(localOverrides || {})),
+                updatedAt: Number(localUpdatedAt) || 0
+            };
+            if (!cloudState) {
+                return {
+                    overrides: local.overrides,
+                    updatedAt: local.updatedAt,
+                    upload: local.updatedAt > 0 || Object.keys(local.overrides).length > 0,
+                    adopted: false
+                };
+            }
+            const cloud = {
+                overrides: JSON.parse(JSON.stringify(cloudState.overrides || {})),
+                updatedAt: Number(cloudState.updatedAt) || 0
+            };
+            if (cloud.updatedAt > local.updatedAt) {
+                return { overrides: cloud.overrides, updatedAt: cloud.updatedAt, upload: false, adopted: true };
+            }
+            if (local.updatedAt > cloud.updatedAt) {
+                return { overrides: local.overrides, updatedAt: local.updatedAt, upload: true, adopted: false };
+            }
+            const same = stableStringify(local.overrides) === stableStringify(cloud.overrides);
+            return {
+                overrides: local.overrides,
+                updatedAt: local.updatedAt,
+                upload: !same,
+                adopted: false
+            };
+        }
+        // __SYNC_PURE_END__
+
+        function timestampMsFromValue(value) {
+            if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+            if (typeof value === 'string' && value) {
+                const numeric = Number(value);
+                if (Number.isFinite(numeric) && numeric > 0) return numeric;
+                const parsed = Date.parse(value);
+                return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+            }
+            if (value && typeof value.toMillis === 'function') {
+                try {
+                    const ms = value.toMillis();
+                    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+                } catch (err) { return 0; }
+            }
+            if (value && typeof value.seconds === 'number') {
+                return value.seconds * 1000 + Math.floor((value.nanoseconds || 0) / 1000000);
+            }
+            return 0;
+        }
+
+        function playbookEntryUpdatedAtMs(entry) {
+            if (!entry) return 0;
+            return timestampMsFromValue(entry.updatedAtMs)
+                || timestampMsFromValue(entry.updatedAt)
+                || timestampMsFromValue(entry.savedAt);
+        }
+
+        function sanitizePlaybookEntry(raw, options) {
+            const opts = options || {};
+            if (!raw || typeof raw !== 'object' || !Array.isArray(raw.frames)) return null;
+            let clone;
+            try {
+                clone = JSON.parse(JSON.stringify(raw));
+            } catch (err) {
+                return null;
+            }
+            const id = (typeof raw.id === 'string' && raw.id)
+                ? raw.id
+                : (opts.fallbackId || ('play_' + Date.now() + '_' + Math.floor(Math.random() * 100000)));
+            let updatedAtMs = playbookEntryUpdatedAtMs(raw);
+            if (!updatedAtMs && opts.defaultTimestampMs) updatedAtMs = opts.defaultTimestampMs;
+            // Firestoreへ書けない未知フィールドを持ち込まないよう、既存形式の項目だけに絞る
+            const entry = {
+                id,
+                name: typeof raw.name === 'string' && raw.name ? raw.name : '無題のプレー',
+                season: typeof raw.season === 'string' ? raw.season : '',
+                team: typeof raw.team === 'string' ? raw.team : '',
+                series: typeof raw.series === 'string' && raw.series ? raw.series : 'Man Offense',
+                courtView: raw.courtView === 'full' ? 'full' : 'half',
+                oobPadding: raw.oobPadding === 'wide' ? 'wide' : 'normal',
+                frames: normalizeFrames(clone.frames),
+                savedAt: typeof raw.savedAt === 'string' && raw.savedAt
+                    ? raw.savedAt
+                    : (updatedAtMs ? new Date(updatedAtMs).toISOString() : ''),
+                updatedAt: updatedAtMs ? new Date(updatedAtMs).toISOString() : '',
+                updatedAtMs
+            };
+            return entry;
+        }
+
+        function sanitizePlaybookTombstone(raw, fallbackId) {
+            if (!raw || typeof raw !== 'object') return null;
+            const id = (typeof raw.id === 'string' && raw.id) ? raw.id : fallbackId;
+            const deletedAt = timestampMsFromValue(raw.deletedAt)
+                || timestampMsFromValue(raw.updatedAtMs)
+                || timestampMsFromValue(raw.updatedAt);
+            if (!id || !deletedAt) return null;
+            return { id, deleted: true, deletedAt, updatedAt: deletedAt, updatedAtMs: deletedAt };
+        }
+
+        function sanitizePresetOverrides(raw) {
+            const result = {};
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result;
+            PRESETS.forEach(preset => {
+                const entities = sanitizePresetEntities(raw[preset.id]);
+                if (entities) result[preset.id] = entities;
+            });
+            return result;
+        }
+
+        function sanitizeCloudPresetState(data) {
+            if (!data || typeof data !== 'object') return null;
+            const source = (data.overrides && typeof data.overrides === 'object' && !Array.isArray(data.overrides))
+                ? data.overrides : data;
+            return {
+                overrides: sanitizePresetOverrides(source),
+                updatedAt: timestampMsFromValue(data.updatedAtMs) || timestampMsFromValue(data.updatedAt)
+            };
+        }
+
+        // ----- 端末内キャッシュ（オフライン・未ログインでも従来どおり使える） -----
+        function loadLocalDataOwnerUid() {
+            try {
+                return localStorage.getItem(LOCAL_DATA_OWNER_KEY) || null;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function persistLocalDataOwnerUid() {
+            try {
+                if (localDataOwnerUid) localStorage.setItem(LOCAL_DATA_OWNER_KEY, localDataOwnerUid);
+                else localStorage.removeItem(LOCAL_DATA_OWNER_KEY);
+            } catch (err) { /* 保存領域が使えなくても作戦盤は続ける */ }
+        }
+
+        function loadLocalPlaybookState() {
+            try {
+                const rawEntries = JSON.parse(localStorage.getItem(SAVED_PLAYBOOKS_KEY) || '[]');
+                const rawTombstones = JSON.parse(localStorage.getItem(PLAYBOOK_TOMBSTONES_KEY) || '[]');
+                const entries = (Array.isArray(rawEntries) ? rawEntries : [])
+                    .map(entry => sanitizePlaybookEntry(entry)).filter(Boolean);
+                const tombstones = (Array.isArray(rawTombstones) ? rawTombstones : [])
+                    .map(tombstone => sanitizePlaybookTombstone(tombstone)).filter(Boolean);
+                const merged = mergePlaybookCollections(entries, tombstones, [], []);
+                savedPlaybooks = merged.entries;
+                playbookTombstones = merged.tombstones;
+                persistLocalPlaybookState();
+            } catch (err) {
+                savedPlaybooks = [];
+                playbookTombstones = [];
+            }
+        }
+
+        function persistLocalPlaybookState() {
+            try {
+                localStorage.setItem(SAVED_PLAYBOOKS_KEY, JSON.stringify(savedPlaybooks));
+                localStorage.setItem(PLAYBOOK_TOMBSTONES_KEY, JSON.stringify(playbookTombstones));
+                return true;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        function readWorkingLocalState() {
+            return cloneFrameData({
+                savedPlaybooks,
+                playbookTombstones,
+                presetOverrides,
+                presetOverridesUpdatedAt
+            });
+        }
+
+        function sanitizeLocalState(raw) {
+            const source = raw && typeof raw === 'object' ? raw : {};
+            const entries = (Array.isArray(source.savedPlaybooks) ? source.savedPlaybooks : [])
+                .map(entry => sanitizePlaybookEntry(entry)).filter(Boolean);
+            const tombstones = (Array.isArray(source.playbookTombstones) ? source.playbookTombstones : [])
+                .map(tombstone => sanitizePlaybookTombstone(tombstone)).filter(Boolean);
+            const merged = mergePlaybookCollections(entries, tombstones, [], []);
+            return {
+                savedPlaybooks: merged.entries,
+                playbookTombstones: merged.tombstones,
+                presetOverrides: sanitizePresetOverrides(source.presetOverrides),
+                presetOverridesUpdatedAt: timestampMsFromValue(source.presetOverridesUpdatedAt)
+            };
+        }
+
+        function applyWorkingLocalState(rawState) {
+            const state = sanitizeLocalState(rawState);
+            savedPlaybooks = state.savedPlaybooks;
+            playbookTombstones = state.playbookTombstones;
+            presetOverrides = state.presetOverrides;
+            presetOverridesUpdatedAt = state.presetOverridesUpdatedAt;
+            if (editingPlaybookId && !savedPlaybooks.some(pb => pb.id === editingPlaybookId)) {
+                editingPlaybookId = null;
+            }
+            persistLocalPlaybookState();
+            persistPresetOverrides();
+            renderSavedPlaybooksList();
+            updateEditingUI();
+            updatePresetUI();
+            updateHomeUI();
+        }
+
+        function stashWorkingLocalState(ownerKey) {
+            try {
+                localStorage.setItem(
+                    LOCAL_ACCOUNT_CACHE_PREFIX + encodeURIComponent(ownerKey || 'anonymous'),
+                    JSON.stringify(readWorkingLocalState())
+                );
+            } catch (err) { /* キャッシュ退避に失敗しても現在の作業状態は保持する */ }
+        }
+
+        function loadStashedLocalState(ownerKey) {
+            try {
+                const raw = localStorage.getItem(
+                    LOCAL_ACCOUNT_CACHE_PREFIX + encodeURIComponent(ownerKey || 'anonymous')
+                );
+                return raw ? sanitizeLocalState(JSON.parse(raw)) : null;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function removeStashedLocalState(ownerKey) {
+            try {
+                localStorage.removeItem(
+                    LOCAL_ACCOUNT_CACHE_PREFIX + encodeURIComponent(ownerKey || 'anonymous')
+                );
+            } catch (err) { /* 無視 */ }
+        }
+
+        // ログインしたアカウント用に端末内キャッシュを切り替える。
+        // 未ログインで作ったデータは初回ログイン時にそのアカウントへ移行し、
+        // 別アカウントのデータは混ぜずに退避する。
+        function switchLocalAccount(uid) {
+            if (!uid || localDataOwnerUid === uid) return;
+            const previousOwner = localDataOwnerUid;
+            stashWorkingLocalState(previousOwner || 'anonymous');
+            const cached = loadStashedLocalState(uid);
+            if (cached) {
+                if (previousOwner === null) {
+                    const current = readWorkingLocalState();
+                    const mergedPlays = mergePlaybookCollections(
+                        current.savedPlaybooks, current.playbookTombstones,
+                        cached.savedPlaybooks, cached.playbookTombstones
+                    );
+                    const mergedPresets = mergePresetCollections(
+                        current.presetOverrides, current.presetOverridesUpdatedAt,
+                        { overrides: cached.presetOverrides, updatedAt: cached.presetOverridesUpdatedAt }
+                    );
+                    applyWorkingLocalState({
+                        savedPlaybooks: mergedPlays.entries,
+                        playbookTombstones: mergedPlays.tombstones,
+                        presetOverrides: mergedPresets.overrides,
+                        presetOverridesUpdatedAt: mergedPresets.updatedAt
+                    });
+                } else {
+                    applyWorkingLocalState(cached);
+                }
+            } else if (previousOwner !== null) {
+                applyWorkingLocalState({
+                    savedPlaybooks: [], playbookTombstones: [],
+                    presetOverrides: {}, presetOverridesUpdatedAt: 0
+                });
+            }
+            // previousOwner===null かつキャッシュ無し: 現在の未ログインデータをそのまま移行する
+            localDataOwnerUid = uid;
+            persistLocalDataOwnerUid();
+            stashWorkingLocalState(uid);
+            if (previousOwner === null) removeStashedLocalState('anonymous');
+        }
+
+        // ログアウト時は前のアカウントのデータを画面から外し、未ログイン用に戻す
+        function switchLocalAccountToAnonymous() {
+            if (!localDataOwnerUid) return;
+            stashWorkingLocalState(localDataOwnerUid);
+            const anonymous = loadStashedLocalState('anonymous');
+            applyWorkingLocalState(anonymous || {
+                savedPlaybooks: [], playbookTombstones: [],
+                presetOverrides: {}, presetOverridesUpdatedAt: 0
+            });
+            localDataOwnerUid = null;
+            persistLocalDataOwnerUid();
+        }
+
+        // ----- 同期状態・アカウント表示 -----
+        function currentSyncState() {
+            if (authLoading) return 'loading';
+            if (!firebaseReady) return 'unavailable';
+            if (!currentUser) return 'signed-out';
+            if (!navigator.onLine) return 'offline';
+            if (hasUnsyncedLocalChanges && pendingCloudWriteCount === 0 && !syncInFlight) return 'pending';
+            if (syncPhase === 'error') return 'error';
+            if (pendingCloudWriteCount > 0 || syncInFlight || playbookSnapshotPending || presetSnapshotPending) return 'syncing';
+            if (hasUnsyncedLocalChanges) return 'pending';
+            return syncPhase === 'signed-out' || syncPhase === 'loading' ? 'synced' : syncPhase;
+        }
+
+        function syncStateLabel(state) {
+            return {
+                loading: '確認中',
+                unavailable: 'ログイン不可',
+                'signed-out': '未ログイン',
+                syncing: '同期中…',
+                synced: '同期済み',
+                pending: '同期待ち',
+                offline: 'オフライン',
+                error: '同期エラー'
+            }[state] || '確認中';
+        }
+
+        function syncStateDetail(state) {
+            if (accountMessage) return accountMessage;
+            switch (state) {
+                case 'loading': return 'ログイン状態を確認しています…';
+                case 'unavailable': return 'Googleログインを利用できません。作戦盤と端末内保存はそのまま使えます。';
+                case 'signed-out': return 'Googleでログインすると、複数端末で同じPLAYBOOKを開けます。';
+                case 'syncing': return 'クラウドと同期しています…';
+                case 'synced': return 'クラウドと同期済みです。別の端末でも同じPLAYBOOKを開けます。';
+                case 'pending': return '同期待ちの変更があります。オンライン復帰時や次回ログイン時に再送します。';
+                case 'offline': return 'オフラインです。端末内のPLAYBOOKを開けます。変更はオンライン復帰時に同期します。';
+                case 'error': return '同期できませんでした。Firestoreのルールや通信状態を確認してください。';
+                default: return '';
+            }
+        }
+
+        function refreshSyncUI() {
+            const state = currentSyncState();
+            const label = syncStateLabel(state);
+            const detail = syncStateDetail(state);
+
+            const pill = document.getElementById('sync-status-pill');
+            const pillLabel = document.getElementById('sync-status-label');
+            if (pill) {
+                pill.dataset.state = state;
+                pill.setAttribute('aria-label', '同期状態: ' + label + '。タップでホーム画面へ');
+                pill.title = '同期状態: ' + label + '（タップでホームのアカウント欄へ）';
+            }
+            if (pillLabel) pillLabel.textContent = label;
+
+            const signedOut = document.getElementById('home-account-signed-out');
+            const signedIn = document.getElementById('home-account-signed-in');
+            if (signedOut) signedOut.classList.toggle('hidden', !!currentUser);
+            if (signedIn) signedIn.classList.toggle('hidden', !currentUser);
+
+            const loginBtn = document.getElementById('btn-google-login');
+            const loginLabel = document.getElementById('google-login-label');
+            if (loginBtn) loginBtn.disabled = authLoading || !firebaseReady || signingIn;
+            if (loginLabel) {
+                loginLabel.textContent = signingIn
+                    ? 'Googleログイン中…'
+                    : authLoading
+                        ? 'ログイン状態を確認中…'
+                        : !firebaseReady
+                            ? 'Googleログインを利用できません'
+                            : 'Googleでログイン';
+            }
+            const homeStatus = document.getElementById('home-sync-status');
+            if (homeStatus) homeStatus.textContent = detail;
+
+            if (currentUser) {
+                const displayName = currentUser.displayName || currentUser.email || 'Googleアカウント';
+                const nameEl = document.getElementById('home-user-name');
+                if (nameEl) nameEl.textContent = displayName;
+                const userStatus = document.getElementById('home-user-sync-status');
+                if (userStatus) userStatus.textContent = label + ' — ' + detail;
+                const avatar = document.getElementById('home-user-avatar');
+                const initial = document.getElementById('home-user-initial');
+                if (avatar && initial) {
+                    if (currentUser.photoURL) {
+                        if (avatar.getAttribute('src') !== currentUser.photoURL) avatar.src = currentUser.photoURL;
+                        avatar.classList.remove('hidden');
+                        initial.classList.add('hidden');
+                    } else {
+                        avatar.classList.add('hidden');
+                        initial.classList.remove('hidden');
+                        initial.textContent = displayName.trim().charAt(0).toUpperCase() || 'G';
+                    }
+                }
+                const logoutBtn = document.getElementById('btn-google-logout');
+                if (logoutBtn) logoutBtn.disabled = signingOut;
+                const syncNowBtn = document.getElementById('btn-sync-now');
+                if (syncNowBtn) syncNowBtn.disabled = signingOut || !!syncInFlight || pendingCloudWriteCount > 0;
+            }
+
+            const settingsStatus = document.getElementById('settings-sync-status');
+            if (settingsStatus) {
+                settingsStatus.textContent = currentUser
+                    ? (currentUser.displayName || currentUser.email || 'Googleアカウント') + ' でログイン中 — ' + label + '。' + detail
+                    : label + '。' + detail;
+            }
+        }
+
+        function setSyncPhase(phase) {
+            syncPhase = phase;
+            refreshSyncUI();
+        }
+
+        function notifySyncMessage(message) {
+            accountMessage = message;
+            refreshSyncUI();
+            showToast(message);
+        }
+
+        function cloudSyncToastSuffix() {
+            if (!currentUser) return '';
+            return navigator.onLine ? '（クラウドへ同期します）' : '（オフラインのため同期待ちです）';
+        }
+
+        // ----- Firebase初期化・認証 -----
+        function loadExternalScript(src) {
+            return new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                const timer = setTimeout(() => reject(new Error('Firebase SDK load timeout: ' + src)), 20000);
+                script.src = src;
+                script.async = true;
+                script.onload = () => { clearTimeout(timer); resolve(); };
+                script.onerror = () => { clearTimeout(timer); reject(new Error('Firebase SDK load failed: ' + src)); };
+                document.head.appendChild(script);
+            });
+        }
+
+        async function initFirebaseSync() {
+            if (firebaseInitStarted) return;
+            firebaseInitStarted = true;
+            authLoading = true;
+            syncPhase = 'loading';
+            refreshSyncUI();
+            window.addEventListener('online', () => {
+                refreshSyncUI();
+                if (currentUser && firebaseDb) syncWithCloud('online', { forceUpload: true });
+            });
+            window.addEventListener('offline', refreshSyncUI);
+
+            try {
+                // compat版SDKを通常スクリプトとして読み込む。失敗しても作戦盤は止めない。
+                await loadExternalScript(FIREBASE_SDK_BASE + 'firebase-app-compat.js');
+                await Promise.all([
+                    loadExternalScript(FIREBASE_SDK_BASE + 'firebase-auth-compat.js'),
+                    loadExternalScript(FIREBASE_SDK_BASE + 'firebase-firestore-compat.js')
+                ]);
+                if (!window.firebase || !window.firebase.auth || !window.firebase.firestore) {
+                    throw new Error('Firebase SDK is unavailable');
+                }
+                firebaseApp = window.firebase.apps.length
+                    ? window.firebase.app()
+                    : window.firebase.initializeApp(FIREBASE_CONFIG);
+                firebaseAuth = firebaseApp.auth();
+                firebaseDb = firebaseApp.firestore();
+                try {
+                    await firebaseAuth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+                } catch (err) {
+                    console.warn('Auth persistence setup failed:', err);
+                }
+                try {
+                    await firebaseDb.enablePersistence({ synchronizeTabs: true });
+                } catch (err) {
+                    // 複数タブやIndexedDB不可の環境でも、端末内キャッシュ＋再同期で継続する
+                    console.warn('Firestore offline persistence unavailable:', err);
+                }
+                firebaseReady = true;
+                try {
+                    const redirectResult = await firebaseAuth.getRedirectResult();
+                    if (redirectResult && redirectResult.user) {
+                        accountMessage = 'Googleでログインしました。同期しています…';
+                    }
+                } catch (err) {
+                    handleAuthError(err, true);
+                }
+                firebaseAuth.onAuthStateChanged(
+                    user => { handleAuthStateChanged(user); },
+                    err => {
+                        console.warn('Auth state error:', err);
+                        authLoading = false;
+                        firebaseReady = false;
+                        syncPhase = 'unavailable';
+                        refreshSyncUI();
+                    }
+                );
+            } catch (err) {
+                console.warn('Firebase initialization failed:', err);
+                firebaseReady = false;
+                authLoading = false;
+                syncPhase = 'unavailable';
+                refreshSyncUI();
+            }
+        }
+
+        function authErrorMessage(err) {
+            const code = err && err.code ? err.code : '';
+            switch (code) {
+                case 'auth/unauthorized-domain':
+                    return 'このドメインはFirebaseの承認済みドメインに入っていません。Authenticationの設定を確認してください。';
+                case 'auth/network-request-failed':
+                    return '通信に失敗しました。オンラインになってからもう一度ログインしてください。';
+                case 'auth/user-disabled':
+                    return 'このGoogleアカウントは無効化されています。';
+                case 'auth/too-many-requests':
+                    return 'ログイン試行が多すぎます。少し待ってからもう一度お試しください。';
+                case 'auth/popup-closed-by-user':
+                case 'auth/cancelled-popup-request':
+                    return '';
+                default:
+                    return 'Googleログインに失敗しました。もう一度お試しください。';
+            }
+        }
+
+        function handleAuthError(err, fromRedirect) {
+            console.warn('Firebase auth error:', err);
+            const message = authErrorMessage(err);
+            if (message) notifySyncMessage(message);
+            else refreshSyncUI();
+        }
+
+        async function signInWithGoogle() {
+            if (!firebaseReady || !firebaseAuth || signingIn) return;
+            signingIn = true;
+            accountMessage = '';
+            refreshSyncUI();
+            const provider = new window.firebase.auth.GoogleAuthProvider();
+            try {
+                await firebaseAuth.signInWithPopup(provider);
+                // 以降はonAuthStateChangedで同期を開始する
+            } catch (err) {
+                const code = err && err.code ? err.code : '';
+                if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+                    notifySyncMessage('ポップアップが開けないため、画面遷移でGoogleログインします…');
+                    try {
+                        await firebaseAuth.signInWithRedirect(provider);
+                        return;
+                    } catch (redirectErr) {
+                        handleAuthError(redirectErr, true);
+                    }
+                } else {
+                    handleAuthError(err, false);
+                }
+            } finally {
+                signingIn = false;
+                refreshSyncUI();
+            }
+        }
+
+        async function signOutGoogle() {
+            if (!firebaseAuth || signingOut) return;
+            signingOut = true;
+            refreshSyncUI();
+            try {
+                await firebaseAuth.signOut();
+                accountMessage = 'ログアウトしました。再度Googleでログインすると、クラウドのPLAYBOOKが表示されます。';
+                refreshSyncUI();
+                showToast('ログアウトしました');
+            } catch (err) {
+                console.warn('Sign out failed:', err);
+                notifySyncMessage('ログアウトに失敗しました。もう一度お試しください。');
+            } finally {
+                signingOut = false;
+                refreshSyncUI();
+            }
+        }
+
+        function manualSyncNow() {
+            if (!currentUser || !firebaseDb) return;
+            syncWithCloud('manual', { forceUpload: true });
+        }
+
+        async function handleAuthStateChanged(user) {
+            const sequence = ++authEventSequence;
+            unsubscribeCloudListeners();
+            currentUser = user || null;
+            signingIn = false;
+            authLoading = false;
+
+            if (!currentUser) {
+                switchLocalAccountToAnonymous();
+                hasUnsyncedLocalChanges = false;
+                lastSyncError = null;
+                syncPhase = 'signed-out';
+                refreshSyncUI();
+                return;
+            }
+
+            switchLocalAccount(currentUser.uid);
+            syncPhase = navigator.onLine ? 'syncing' : 'offline';
+            refreshSyncUI();
+            await syncWithCloud('login', { forceUpload: true });
+            if (sequence !== authEventSequence || !currentUser || currentUser.uid !== user.uid) return;
+            startCloudListeners(user.uid);
+            refreshSyncUI();
+        }
+
+        // ----- Firestore参照・書き込み -----
+        function cloudPlaybooksRef(uid) {
+            return firebaseDb.collection('users').doc(uid).collection('playbooks');
+        }
+
+        function cloudPresetsRef(uid) {
+            return firebaseDb.collection('users').doc(uid).collection('settings').doc('presets');
+        }
+
+        function playbookEntryToCloudDoc(entry) {
+            const clean = sanitizePlaybookEntry(entry, { fallbackId: entry && entry.id });
+            const updatedAtMs = playbookEntryUpdatedAtMs(clean);
+            return Object.assign({}, clean, { updatedAt: updatedAtMs, updatedAtMs });
+        }
+
+        function playbookTombstoneToCloudDoc(tombstone) {
+            const clean = sanitizePlaybookTombstone(tombstone, tombstone && tombstone.id);
+            return {
+                id: clean.id,
+                deleted: true,
+                deletedAt: clean.deletedAt,
+                updatedAt: clean.deletedAt,
+                updatedAtMs: clean.deletedAt
+            };
+        }
+
+        function splitCloudPlaybookDocs(docs) {
+            const entries = [];
+            const tombstones = [];
+            (docs || []).forEach(doc => {
+                const data = doc && doc.data ? doc.data() : doc;
+                const id = doc && doc.id ? doc.id : (data && data.id);
+                if (!data || !id) return;
+                if (data.deleted === true || (data.deletedAt && !Array.isArray(data.frames))) {
+                    const tombstone = sanitizePlaybookTombstone(Object.assign({}, data, { id }), id);
+                    if (tombstone) tombstones.push(tombstone);
+                } else {
+                    const entry = sanitizePlaybookEntry(Object.assign({}, data, { id }), { fallbackId: id });
+                    if (entry) entries.push(entry);
+                }
+            });
+            return { entries, tombstones };
+        }
+
+        function shouldAttemptCloudUpload(key, force) {
+            const now = Date.now();
+            const lastAttempt = cloudUploadAttempts.get(key) || 0;
+            if (!force && now - lastAttempt < 30000) return false;
+            cloudUploadAttempts.set(key, now);
+            return true;
+        }
+
+        async function uploadPlaybookChanges(uploads, uid, options) {
+            const force = !!(options && options.force);
+            const targets = (uploads || []).filter(upload => {
+                const timestamp = upload.kind === 'entry'
+                    ? playbookEntryUpdatedAtMs(upload.entry)
+                    : (upload.tombstone.deletedAt || 0);
+                return shouldAttemptCloudUpload(uid + ':playbook:' + upload.id + ':' + upload.kind + ':' + timestamp, force);
+            });
+            if (targets.length === 0) return 0;
+            pendingCloudWriteCount++;
+            refreshSyncUI();
+            try {
+                for (let i = 0; i < targets.length; i += 450) {
+                    const batch = firebaseDb.batch();
+                    targets.slice(i, i + 450).forEach(upload => {
+                        const ref = cloudPlaybooksRef(uid).doc(upload.id);
+                        batch.set(ref, upload.kind === 'entry'
+                            ? playbookEntryToCloudDoc(upload.entry)
+                            : playbookTombstoneToCloudDoc(upload.tombstone));
+                    });
+                    await batch.commit();
+                }
+                lastSyncError = null;
+                return targets.length;
+            } catch (err) {
+                hasUnsyncedLocalChanges = true;
+                lastSyncError = err;
+                throw err;
+            } finally {
+                pendingCloudWriteCount = Math.max(0, pendingCloudWriteCount - 1);
+                refreshSyncUI();
+            }
+        }
+
+        async function uploadPresetState(uid, options) {
+            const force = !!(options && options.force);
+            if (!presetOverridesUpdatedAt) {
+                touchPresetOverrides();
+                persistPresetOverrides();
+            }
+            const key = uid + ':presets:' + presetOverridesUpdatedAt;
+            if (!shouldAttemptCloudUpload(key, force)) return false;
+            pendingCloudWriteCount++;
+            refreshSyncUI();
+            try {
+                await cloudPresetsRef(uid).set({
+                    overrides: cloneFrameData(presetOverrides),
+                    updatedAt: presetOverridesUpdatedAt,
+                    updatedAtMs: presetOverridesUpdatedAt
+                });
+                lastSyncError = null;
+                return true;
+            } catch (err) {
+                hasUnsyncedLocalChanges = true;
+                lastSyncError = err;
+                throw err;
+            } finally {
+                pendingCloudWriteCount = Math.max(0, pendingCloudWriteCount - 1);
+                refreshSyncUI();
+            }
+        }
+
+        function handleCloudWriteError(err) {
+            console.warn('Firestore write failed:', err);
+            hasUnsyncedLocalChanges = true;
+            lastSyncError = err;
+            if (!navigator.onLine || (err && err.code === 'unavailable')) {
+                syncPhase = 'offline';
+            } else if (err && err.code === 'permission-denied') {
+                syncPhase = 'error';
+                notifySyncMessage('クラウドへ保存できませんでした。Firestoreルールで users/{uid}/** が本人だけ読み書きできる設定か確認してください。');
+                return;
+            } else {
+                syncPhase = 'pending';
+            }
+            refreshSyncUI();
+        }
+
+        function finishQueuedCloudSync(uid) {
+            if (!currentUser || currentUser.uid !== uid) return;
+            if (pendingCloudWriteCount === 0 && !syncInFlight) {
+                hasUnsyncedLocalChanges = false;
+                syncPhase = navigator.onLine ? 'synced' : 'offline';
+            }
+            refreshSyncUI();
+        }
+
+        function queuePlaybookEntryCloudSync(entry) {
+            if (!currentUser || !firebaseDb) { refreshSyncUI(); return; }
+            const uid = currentUser.uid;
+            syncPhase = navigator.onLine ? 'syncing' : 'offline';
+            refreshSyncUI();
+            uploadPlaybookChanges(
+                [{ kind: 'entry', id: entry.id, entry: cloneFrameData(entry) }],
+                uid, { force: true }
+            ).then(() => finishQueuedCloudSync(uid)).catch(handleCloudWriteError);
+        }
+
+        function queuePlaybookTombstoneCloudSync(tombstone) {
+            if (!currentUser || !firebaseDb) { refreshSyncUI(); return; }
+            const uid = currentUser.uid;
+            syncPhase = navigator.onLine ? 'syncing' : 'offline';
+            refreshSyncUI();
+            uploadPlaybookChanges(
+                [{ kind: 'tombstone', id: tombstone.id, tombstone: cloneFrameData(tombstone) }],
+                uid, { force: true }
+            ).then(() => finishQueuedCloudSync(uid)).catch(handleCloudWriteError);
+        }
+
+        function queuePresetCloudSync() {
+            if (!currentUser || !firebaseDb) { refreshSyncUI(); return; }
+            const uid = currentUser.uid;
+            syncPhase = navigator.onLine ? 'syncing' : 'offline';
+            refreshSyncUI();
+            uploadPresetState(uid, { force: true })
+                .then(() => finishQueuedCloudSync(uid))
+                .catch(handleCloudWriteError);
+        }
+
+        // ----- マージ結果の適用 -----
+        function applyMergedPlaybooks(result) {
+            const editingId = editingPlaybookId;
+            savedPlaybooks = result.entries;
+            playbookTombstones = result.tombstones;
+            persistLocalPlaybookState();
+            renderSavedPlaybooksList();
+            updateEditingUI();
+            updateHomeUI();
+
+            if (editingId && result.changedFromCloudIds.includes(editingId)) {
+                const updatedEntry = savedPlaybooks.find(pb => pb.id === editingId);
+                const tombstone = playbookTombstones.find(t => t.id === editingId);
+                const noticeKey = editingId + ':' + (updatedEntry
+                    ? playbookEntryUpdatedAtMs(updatedEntry)
+                    : (tombstone ? tombstone.deletedAt : 0)) + ':' + (updatedEntry ? 'updated' : 'deleted');
+                if (noticeKey !== lastRemoteEditingNoticeKey) {
+                    lastRemoteEditingNoticeKey = noticeKey;
+                    // 編集中画面（frames）は差し替えず、知らせるだけにする
+                    notifySyncMessage(updatedEntry
+                        ? '編集中のプレーが別の端末で更新されました。編集中の画面はそのままです。保存すると現在の画面で上書きします。'
+                        : '編集中のプレーが別の端末で削除されました。編集中の画面はそのままです。保存すると新規プレーとして残ります。');
+                }
+            }
+        }
+
+        function applyMergedPresets(result) {
+            presetOverrides = sanitizePresetOverrides(result.overrides);
+            presetOverridesUpdatedAt = result.updatedAt || 0;
+            persistPresetOverrides();
+            updatePresetUI();
+        }
+
+        async function syncWithCloud(reason, options) {
+            if (!currentUser || !firebaseDb) return null;
+            if (syncInFlight) {
+                syncRerunRequested = true;
+                syncRerunReason = reason || 'online';
+                return syncInFlight;
+            }
+            const uid = currentUser.uid;
+            const forceUpload = !!(options && options.forceUpload);
+            accountMessage = '';
+            syncPhase = navigator.onLine ? 'syncing' : 'offline';
+            refreshSyncUI();
+
+            syncInFlight = (async () => {
+                try {
+                    const [playbookSnapshot, presetSnapshot] = await Promise.all([
+                        cloudPlaybooksRef(uid).get(),
+                        cloudPresetsRef(uid).get()
+                    ]);
+                    if (!currentUser || currentUser.uid !== uid) return null;
+
+                    const cloud = splitCloudPlaybookDocs(playbookSnapshot.docs);
+                    const playbookMerge = mergePlaybookCollections(
+                        savedPlaybooks, playbookTombstones, cloud.entries, cloud.tombstones
+                    );
+                    applyMergedPlaybooks(playbookMerge);
+
+                    const cloudPresetState = presetSnapshot.exists
+                        ? sanitizeCloudPresetState(presetSnapshot.data()) : null;
+                    const presetMerge = mergePresetCollections(
+                        presetOverrides, presetOverridesUpdatedAt, cloudPresetState
+                    );
+                    applyMergedPresets(presetMerge);
+
+                    const uploads = [uploadPlaybookChanges(playbookMerge.uploads, uid, { force: forceUpload })];
+                    if (presetMerge.upload) uploads.push(uploadPresetState(uid, { force: forceUpload }));
+                    await Promise.all(uploads);
+                    if (!currentUser || currentUser.uid !== uid) return null;
+
+                    hasUnsyncedLocalChanges = false;
+                    lastSyncError = null;
+                    syncPhase = navigator.onLine ? 'synced' : 'offline';
+
+                    const uploadedCount = playbookMerge.uploadedEntryCount;
+                    const adoptedCount = playbookMerge.adoptedEntryCount;
+                    const presetChanged = presetMerge.upload || presetMerge.adopted;
+                    if (reason === 'login' && cloud.entries.length === 0 && cloud.tombstones.length === 0 && uploadedCount > 0) {
+                        notifySyncMessage('この端末のプレー' + uploadedCount + '件をクラウドへ移行しました。別の端末でも同じPLAYBOOKを開けます。');
+                    } else if (uploadedCount > 0 || adoptedCount > 0 || presetChanged) {
+                        notifySyncMessage('同期完了：アップロード' + uploadedCount + '件、取り込み' + adoptedCount + '件'
+                            + (presetChanged ? '、プリセット設定も同期しました' : '') + '。');
+                    } else if (reason === 'login' || reason === 'manual') {
+                        accountMessage = '同期済みです。別の端末でも同じPLAYBOOKを開けます。';
+                        refreshSyncUI();
+                    } else {
+                        refreshSyncUI();
+                    }
+                    return { playbookMerge, presetMerge };
+                } catch (err) {
+                    console.warn('Cloud sync failed:', err);
+                    hasUnsyncedLocalChanges = true;
+                    lastSyncError = err;
+                    if (!navigator.onLine || (err && err.code === 'unavailable')) {
+                        syncPhase = 'offline';
+                        if (reason === 'login' || reason === 'import') {
+                            notifySyncMessage('オフラインのため、端末内のPLAYBOOKを表示しています。オンライン復帰時に同期します。');
+                        } else {
+                            refreshSyncUI();
+                        }
+                    } else if (err && err.code === 'permission-denied') {
+                        syncPhase = 'error';
+                        notifySyncMessage('クラウドと同期できませんでした。Firestoreルールで users/{uid}/** が本人だけ読み書きできる設定か確認してください。');
+                    } else {
+                        syncPhase = 'pending';
+                        if (reason === 'login' || reason === 'import') {
+                            notifySyncMessage('同期できませんでした。変更は端末内に残り、次回ログイン時やオンライン復帰時に再送します。');
+                        } else {
+                            refreshSyncUI();
+                        }
+                    }
+                    return null;
+                }
+            })();
+
+            try {
+                return await syncInFlight;
+            } finally {
+                syncInFlight = null;
+                if (syncRerunRequested && currentUser && currentUser.uid === uid) {
+                    syncRerunRequested = false;
+                    syncWithCloud(syncRerunReason, { forceUpload: true });
+                } else {
+                    refreshSyncUI();
+                }
+            }
+        }
+
+        function unsubscribeCloudListeners() {
+            if (unsubscribePlaybooksSnapshot) unsubscribePlaybooksSnapshot();
+            if (unsubscribePresetsSnapshot) unsubscribePresetsSnapshot();
+            unsubscribePlaybooksSnapshot = null;
+            unsubscribePresetsSnapshot = null;
+            playbookSnapshotPending = false;
+            presetSnapshotPending = false;
+        }
+
+        function handleCloudListenerError(err) {
+            console.warn('Firestore listener failed:', err);
+            hasUnsyncedLocalChanges = true;
+            lastSyncError = err;
+            if (err && err.code === 'permission-denied') {
+                syncPhase = 'error';
+                notifySyncMessage('クラウドの変更を受信できませんでした。Firestoreルールを確認してください。');
+            } else {
+                syncPhase = navigator.onLine ? 'pending' : 'offline';
+                refreshSyncUI();
+            }
+        }
+
+        function startCloudListeners(uid) {
+            unsubscribeCloudListeners();
+            unsubscribePlaybooksSnapshot = cloudPlaybooksRef(uid).onSnapshot(
+                { includeMetadataChanges: true },
+                snapshot => {
+                    if (!currentUser || currentUser.uid !== uid) return;
+                    playbookSnapshotPending = !!(snapshot.metadata && snapshot.metadata.hasPendingWrites);
+                    const cloud = splitCloudPlaybookDocs(snapshot.docs);
+                    const result = mergePlaybookCollections(
+                        savedPlaybooks, playbookTombstones, cloud.entries, cloud.tombstones
+                    );
+                    applyMergedPlaybooks(result);
+                    if (result.uploads.length > 0) {
+                        uploadPlaybookChanges(result.uploads, uid, { force: false })
+                            .then(uploaded => {
+                                if (uploaded > 0) {
+                                    finishQueuedCloudSync(uid);
+                                } else {
+                                    // 直近の失敗直後で再送を控えた場合は同期待ちのままにする
+                                    hasUnsyncedLocalChanges = true;
+                                    syncPhase = navigator.onLine ? 'pending' : 'offline';
+                                    refreshSyncUI();
+                                }
+                            })
+                            .catch(handleCloudWriteError);
+                    } else if (!playbookSnapshotPending && pendingCloudWriteCount === 0 && !syncInFlight) {
+                        hasUnsyncedLocalChanges = false;
+                        syncPhase = navigator.onLine ? 'synced' : 'offline';
+                    }
+                    refreshSyncUI();
+                },
+                handleCloudListenerError
+            );
+            unsubscribePresetsSnapshot = cloudPresetsRef(uid).onSnapshot(
+                { includeMetadataChanges: true },
+                snapshot => {
+                    if (!currentUser || currentUser.uid !== uid) return;
+                    presetSnapshotPending = !!(snapshot.metadata && snapshot.metadata.hasPendingWrites);
+                    const cloudState = snapshot.exists ? sanitizeCloudPresetState(snapshot.data()) : null;
+                    const result = mergePresetCollections(presetOverrides, presetOverridesUpdatedAt, cloudState);
+                    applyMergedPresets(result);
+                    if (result.upload) {
+                        uploadPresetState(uid, { force: false })
+                            .then(uploaded => {
+                                if (uploaded) {
+                                    finishQueuedCloudSync(uid);
+                                } else {
+                                    hasUnsyncedLocalChanges = true;
+                                    syncPhase = navigator.onLine ? 'pending' : 'offline';
+                                    refreshSyncUI();
+                                }
+                            })
+                            .catch(handleCloudWriteError);
+                    } else if (!presetSnapshotPending && pendingCloudWriteCount === 0 && !syncInFlight) {
+                        hasUnsyncedLocalChanges = false;
+                        syncPhase = navigator.onLine ? 'synced' : 'offline';
+                    }
+                    refreshSyncUI();
+                },
+                handleCloudListenerError
+            );
+        }
+
+        // ==========================================
         // 12. JSON保存/読込・PDF出力
         // ==========================================
         function exportPlaybookJSON() {
@@ -3475,7 +4726,9 @@
                 oobPadding,
                 frames,
                 savedPlaybooks,
-                presetOverrides
+                playbookTombstones,
+                presetOverrides,
+                presetOverridesUpdatedAt
             };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -3505,17 +4758,30 @@
                             series: typeof parsed.series === 'string' ? parsed.series : undefined
                         });
                         if (Array.isArray(parsed.savedPlaybooks)) {
-                            savedPlaybooks = parsed.savedPlaybooks
-                                .filter(pb => pb && Array.isArray(pb.frames))
-                                .map(pb => { normalizeFrames(pb.frames); return pb; });
+                            const importedAt = Date.now();
+                            const importedEntries = parsed.savedPlaybooks
+                                .map(pb => sanitizePlaybookEntry(pb, { defaultTimestampMs: importedAt }))
+                                .filter(Boolean);
+                            const importedTombstones = (Array.isArray(parsed.playbookTombstones)
+                                ? parsed.playbookTombstones : [])
+                                .map(tombstone => sanitizePlaybookTombstone(tombstone))
+                                .filter(Boolean);
+                            // 既存の墓標も残し、読み込みで削除済みプレーを復活させない。
+                            // ログイン中はこの後クラウドとマージし、読み込んだプレーも同期する。
+                            const allTombstones = mergePlaybookCollections(
+                                [], importedTombstones, [], playbookTombstones
+                            ).tombstones;
+                            const mergedImported = mergePlaybookCollections(
+                                importedEntries, allTombstones, [], []
+                            );
+                            savedPlaybooks = mergedImported.entries;
+                            playbookTombstones = mergedImported.tombstones;
+                            persistLocalPlaybookState();
                         }
                         if (parsed.presetOverrides && typeof parsed.presetOverrides === 'object' && !Array.isArray(parsed.presetOverrides)) {
-                            const imported = {};
-                            PRESETS.forEach(preset => {
-                                const entities = sanitizePresetEntities(parsed.presetOverrides[preset.id]);
-                                if (entities) imported[preset.id] = entities;
-                            });
-                            presetOverrides = imported;
+                            presetOverrides = sanitizePresetOverrides(parsed.presetOverrides);
+                            // 明示的な復元として扱い、ログイン中はクラウドへも同期する
+                            touchPresetOverrides();
                             persistPresetOverrides();
                             updatePresetUI();
                         }
@@ -3529,7 +4795,10 @@
                             setCourtView(parsed.courtView);
                         }
                         setOobPadding(parsed.oobPadding === 'wide' ? 'wide' : 'normal', true);
-                        showToast('JSONデータを読み込みました');
+                        showToast('JSONデータを読み込みました' + cloudSyncToastSuffix());
+                        if (currentUser && firebaseDb) {
+                            syncWithCloud('import', { forceUpload: true });
+                        }
                     } else {
                         showToast('無効なPlaybookデータです');
                     }
