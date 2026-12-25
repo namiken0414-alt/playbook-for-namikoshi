@@ -1672,7 +1672,7 @@
         // ==========================================
         // 8. 戦術ライン＆プレイヤー・ボール描画
         // ==========================================
-        function sampleCatmullRomSpline(ctrlPts, stepsPerSeg = 14) {
+        function sampleCatmullRomChain(ctrlPts, stepsPerSeg = 14) {
             if (!ctrlPts || ctrlPts.length === 0) return [];
             if (ctrlPts.length === 1) return [{ ...ctrlPts[0] }];
             if (ctrlPts.length === 2) {
@@ -1716,6 +1716,41 @@
                     res.push({ x, y });
                 }
             }
+            return res;
+        }
+
+        // 方向転換が50度を超える制御点は「角」として扱い、スプラインで丸めない。
+        // 角で制御点列を分割し、各区間を独立にサンプリングして角の点でつなぐため、
+        // Vカットのような鋭角の折れが描画でもアニメーション経路でもそのまま残る。
+        // 角の無い緩やかな曲線（カール等）は従来通りの滑らかなスプラインになる。
+        function sampleCatmullRomSpline(ctrlPts, stepsPerSeg = 14) {
+            if (!ctrlPts || ctrlPts.length < 3) {
+                return sampleCatmullRomChain(ctrlPts, stepsPerSeg);
+            }
+            const cornerCos = Math.cos(50 * Math.PI / 180);
+            const corners = [];
+            for (let i = 1; i < ctrlPts.length - 1; i++) {
+                const ax = ctrlPts[i].x - ctrlPts[i - 1].x;
+                const ay = ctrlPts[i].y - ctrlPts[i - 1].y;
+                const bx = ctrlPts[i + 1].x - ctrlPts[i].x;
+                const by = ctrlPts[i + 1].y - ctrlPts[i].y;
+                const la = Math.hypot(ax, ay);
+                const lb = Math.hypot(bx, by);
+                if (la < 1e-6 || lb < 1e-6) continue;
+                if ((ax * bx + ay * by) / (la * lb) < cornerCos) corners.push(i);
+            }
+            if (corners.length === 0) {
+                return sampleCatmullRomChain(ctrlPts, stepsPerSeg);
+            }
+            const res = [];
+            let start = 0;
+            corners.concat(ctrlPts.length - 1).forEach(end => {
+                const pts = sampleCatmullRomChain(ctrlPts.slice(start, end + 1), stepsPerSeg);
+                pts.forEach((pt, idx) => {
+                    if (res.length === 0 || idx > 0) res.push(pt);
+                });
+                start = end;
+            });
             return res;
         }
 
@@ -2189,8 +2224,45 @@
                 return [{ ...smoothed[0] }, { ...smoothed[smoothed.length - 1] }];
             }
 
-            const numSegments = clamp(Math.round(totalLen / 1.15), 2, 7);
-            const result = [{ ...smoothed[0] }];
+            // 3. ペン先の鋭角な折れ（角）を検出する。角の前後0.35m進んだ区間の
+            //    進行方向の変化が50度を超えたら、その頂点を制御点として必ず残す。
+            //    前後の距離条件で手ブレの誤検出を避け、緩やかな弧は角にしない。
+            //    プレビューもこの関数を通るため、角ができた時点で鋭角に見える。
+            const cornerWindowM = 0.35;
+            const cornerCos = Math.cos(50 * Math.PI / 180);
+            const cornerCandidates = [];
+            let prevIdx = 0;
+            let nextIdx = 0;
+            for (let i = 1; i < smoothed.length - 1; i++) {
+                if (cumDist[i] < cornerWindowM || totalLen - cumDist[i] < cornerWindowM) continue;
+                while (prevIdx < i - 1 && cumDist[prevIdx + 1] <= cumDist[i] - cornerWindowM) prevIdx++;
+                if (nextIdx < i + 1) nextIdx = i + 1;
+                while (nextIdx < smoothed.length - 1 && cumDist[nextIdx] < cumDist[i] + cornerWindowM) nextIdx++;
+                const ax = smoothed[i].x - smoothed[prevIdx].x;
+                const ay = smoothed[i].y - smoothed[prevIdx].y;
+                const bx = smoothed[nextIdx].x - smoothed[i].x;
+                const by = smoothed[nextIdx].y - smoothed[i].y;
+                const la = Math.hypot(ax, ay);
+                const lb = Math.hypot(bx, by);
+                if (la < 1e-6 || lb < 1e-6) continue;
+                const cos = clamp((ax * bx + ay * by) / (la * lb), -1, 1);
+                if (cos < cornerCos) {
+                    cornerCandidates.push({ idx: i, arc: cumDist[i], angle: Math.acos(cos) });
+                }
+            }
+            // 同じ折れの近傍で候補が重なるため、角度の大きい順に0.7m以上離して採用する
+            const corners = [];
+            cornerCandidates.sort((a, b) => b.angle - a.angle).forEach(cand => {
+                if (corners.length >= 3) return;
+                if (corners.some(c => Math.abs(c.arc - cand.arc) < 0.7)) return;
+                corners.push(cand);
+            });
+
+            // 4. 等間隔サンプリング。弧長位置を付けて角と合成する。
+            //    間隔をやや細かくし、きついカールでも制御点の方向転換が
+            //    50度を超えて角と誤認されないようにする
+            const numSegments = clamp(Math.round(totalLen / 0.8), 2, 8);
+            const sampled = [{ pt: { ...smoothed[0] }, arc: 0 }];
             let segIdx = 0;
 
             for (let k = 1; k < numSegments; k++) {
@@ -2201,14 +2273,55 @@
                 const d0 = cumDist[segIdx];
                 const d1 = cumDist[segIdx + 1];
                 const ratio = d1 > d0 ? (targetD - d0) / (d1 - d0) : 0;
-                result.push({
-                    x: smoothed[segIdx].x + (smoothed[segIdx + 1].x - smoothed[segIdx].x) * ratio,
-                    y: smoothed[segIdx].y + (smoothed[segIdx + 1].y - smoothed[segIdx].y) * ratio
+                sampled.push({
+                    pt: {
+                        x: smoothed[segIdx].x + (smoothed[segIdx + 1].x - smoothed[segIdx].x) * ratio,
+                        y: smoothed[segIdx].y + (smoothed[segIdx + 1].y - smoothed[segIdx].y) * ratio
+                    },
+                    arc: targetD
                 });
             }
+            sampled.push({ pt: { ...smoothed[smoothed.length - 1] }, arc: totalLen });
 
-            result.push({ ...smoothed[smoothed.length - 1] });
-            return result;
+            if (corners.length === 0) {
+                return sampled.map(s => s.pt);
+            }
+
+            // 角の頂点（生サンプルの点）を残し、前後0.45mにガード点を置くことで、
+            // 保存後のpointsでも方向転換50度超の「角」として認識されるようにする。
+            // 角に近すぎる等間隔サンプルは除き、折れが二重に潰れないようにする。
+            const pointAtArc = (arc) => {
+                const target = clamp(arc, 0, totalLen);
+                let idx = 0;
+                while (idx < cumDist.length - 2 && cumDist[idx + 1] < target) idx++;
+                const d0 = cumDist[idx];
+                const d1 = cumDist[idx + 1];
+                const ratio = d1 > d0 ? (target - d0) / (d1 - d0) : 0;
+                return {
+                    x: smoothed[idx].x + (smoothed[idx + 1].x - smoothed[idx].x) * ratio,
+                    y: smoothed[idx].y + (smoothed[idx + 1].y - smoothed[idx].y) * ratio
+                };
+            };
+            const tagged = sampled.filter(s =>
+                s.arc === 0 || s.arc === totalLen ||
+                !corners.some(c => Math.abs(c.arc - s.arc) < 0.5)
+            );
+            corners.forEach(c => {
+                tagged.push({ pt: pointAtArc(c.arc - 0.45), arc: Math.max(0, c.arc - 0.45) });
+                tagged.push({ pt: { ...rawPoints[c.idx] }, arc: c.arc, isCorner: true });
+                tagged.push({ pt: pointAtArc(c.arc + 0.45), arc: Math.min(totalLen, c.arc + 0.45) });
+            });
+            tagged.sort((a, b) => a.arc - b.arc);
+            const result = [];
+            tagged.forEach(item => {
+                const last = result[result.length - 1];
+                if (last && item.arc - last.arc < 0.15) {
+                    if (item.isCorner && !last.isCorner) result[result.length - 1] = item;
+                    return;
+                }
+                result.push(item);
+            });
+            return result.map(item => item.pt);
         }
 
         // ==========================================
@@ -2636,10 +2749,22 @@
             } else if (pointerState.mode === 'draw-line') {
                 if (moveDistPx > 4) pointerState.moved = true;
                 pointerState.drawCurrent = { ...mPos };
-                const lastPt = pointerState.drawPoints[pointerState.drawPoints.length - 1];
-                if (!lastPt || Math.hypot(mPos.x - lastPt.x, mPos.y - lastPt.y) >= 0.06) {
-                    pointerState.drawPoints.push({ ...mPos });
-                }
+                // Apple Pencil等の高速な動きでも折れ点を取りこぼさないよう、
+                // coalesced events（間引かれる前の生サンプル）も拾う
+                const coalesced = (typeof e.getCoalescedEvents === 'function')
+                    ? e.getCoalescedEvents() : null;
+                const samples = (coalesced && coalesced.length > 0) ? coalesced : [e];
+                samples.forEach(ev => {
+                    const raw = pxToMeters(ev.clientX - rect.left, ev.clientY - rect.top);
+                    const pt = {
+                        x: clamp(raw.x, -m.left + 0.15, dims.w + m.right - 0.15),
+                        y: clamp(raw.y, -m.top + 0.15, dims.h + m.bottom - 0.15)
+                    };
+                    const lastPt = pointerState.drawPoints[pointerState.drawPoints.length - 1];
+                    if (!lastPt || Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) >= 0.03) {
+                        pointerState.drawPoints.push(pt);
+                    }
+                });
                 renderMainCanvas();
             }
         }
@@ -2818,6 +2943,258 @@
             }
         }
 
+        // ==========================================
+        // 再生経路：フレームAの描画ラインをなぞってフレームBへ移動する
+        // 経路は保存済みlinesから再生時に導出する（JSON形式は変えない）。
+        // ==========================================
+        const ANIM_PATH_MATCH_RADIUS_M = 0.8;
+
+        function animPointDist(a, b) {
+            return Math.hypot(a.x - b.x, a.y - b.y);
+        }
+
+        // 描画時と同じ制御点列を返す（passは直線、それ以外はpoints優先）
+        function getAnimLineControlPoints(line) {
+            if (!line) return [];
+            const finite = pt => pt && isFinite(pt.x) && isFinite(pt.y);
+            const copy = pt => ({ x: Number(pt.x), y: Number(pt.y) });
+            if (line.type === 'pass') {
+                return (finite(line.start) && finite(line.end))
+                    ? [copy(line.start), copy(line.end)] : [];
+            }
+            if (Array.isArray(line.points) && line.points.length >= 2 && line.points.every(finite)) {
+                return line.points.map(copy);
+            }
+            if (finite(line.start) && finite(line.cp) && finite(line.end)) {
+                return [copy(line.start), copy(line.cp), copy(line.end)];
+            }
+            if (finite(line.start) && finite(line.end)) {
+                return [copy(line.start), copy(line.end)];
+            }
+            return [];
+        }
+
+        function buildArcLengthPath(points) {
+            const pts = [];
+            const cum = [0];
+            (points || []).forEach(pt => {
+                if (!pt || !isFinite(pt.x) || !isFinite(pt.y)) return;
+                const p = { x: Number(pt.x), y: Number(pt.y) };
+                if (pts.length === 0) {
+                    pts.push(p);
+                    return;
+                }
+                const d = animPointDist(pts[pts.length - 1], p);
+                if (d < 1e-9) return;
+                pts.push(p);
+                cum.push(cum[cum.length - 1] + d);
+            });
+            return { points: pts, cum, total: cum[cum.length - 1] || 0 };
+        }
+
+        // 弧長パラメータで経路上の位置を返す（角の点も正確に通過する）
+        function sampleArcLengthPath(path, t) {
+            if (!path || path.points.length === 0) return null;
+            if (path.total <= 0 || t <= 0) return { ...path.points[0] };
+            if (t >= 1) return { ...path.points[path.points.length - 1] };
+            const target = path.total * t;
+            let lo = 0;
+            let hi = path.cum.length - 1;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (path.cum[mid] < target) lo = mid + 1;
+                else hi = mid;
+            }
+            const i = Math.max(1, lo);
+            const segLen = path.cum[i] - path.cum[i - 1];
+            const ratio = segLen > 0 ? (target - path.cum[i - 1]) / segLen : 0;
+            return {
+                x: path.points[i - 1].x + (path.points[i].x - path.points[i - 1].x) * ratio,
+                y: path.points[i - 1].y + (path.points[i].y - path.points[i - 1].y) * ratio
+            };
+        }
+
+        function findMatchingEntity(frame, entA) {
+            return (frame.entities || []).find(b => b.role === entA.role && b.label === entA.label) || null;
+        }
+
+        // 各選手に、始点が選手位置に最も近い移動ライン（cut/dribble/screen）を
+        // 一意に割り当て、終点付近から始まる次のラインを連結する
+        // （例：screenを掛けてからcutでカールする動き）。
+        function buildTransitionPlayerPaths(fA, fB) {
+            const players = (fA.entities || []).filter(e => e.role !== 'ball');
+            const lines = (fA.lines || [])
+                .filter(l => l && (l.type === 'cut' || l.type === 'dribble' || l.type === 'screen'))
+                .map(line => ({ line, ctrl: getAnimLineControlPoints(line) }))
+                .filter(item => item.ctrl.length >= 2)
+                .map(item => ({
+                    ...item,
+                    start: item.ctrl[0],
+                    end: item.ctrl[item.ctrl.length - 1]
+                }));
+
+            const used = new Set();
+            const assigned = new Map(); // entA -> [lineItem, ...]（連結順）
+
+            // 1本目：選手位置に近い順に全体で割り当てる（同じラインは共有しない）
+            const pairs = [];
+            players.forEach((ent, pi) => {
+                lines.forEach((item, li) => {
+                    const d = animPointDist(ent, item.start);
+                    if (d <= ANIM_PATH_MATCH_RADIUS_M) pairs.push({ ent, item, d, pi, li });
+                });
+            });
+            pairs.sort((a, b) => a.d - b.d || a.pi - b.pi || a.li - b.li);
+            pairs.forEach(({ ent, item }) => {
+                if (used.has(item) || assigned.has(ent)) return;
+                used.add(item);
+                assigned.set(ent, [item]);
+            });
+
+            // 2本目以降：前ライン終点に始点が近い未使用ラインを近い順に連結する
+            for (;;) {
+                let best = null;
+                assigned.forEach((items, ent) => {
+                    const anchor = items[items.length - 1].end;
+                    lines.forEach(item => {
+                        if (used.has(item)) return;
+                        const d = animPointDist(anchor, item.start);
+                        if (d <= ANIM_PATH_MATCH_RADIUS_M && (!best || d < best.d)) {
+                            best = { ent, item, d };
+                        }
+                    });
+                });
+                if (!best) break;
+                used.add(best.item);
+                assigned.get(best.ent).push(best.item);
+            }
+
+            const paths = new Map(); // entA -> { path, lines }
+            assigned.forEach((items, entA) => {
+                const pts = [{ x: entA.x, y: entA.y }];
+                items.forEach(item => {
+                    // 描画時と同じCatmull-Rom（角保持含む）でサンプリングする
+                    sampleCatmullRomSpline(item.ctrl, 24).forEach(pt => pts.push(pt));
+                });
+                // ライン終点と次フレーム位置がずれる場合は最後に付け足して到達させる
+                const entB = findMatchingEntity(fB, entA);
+                if (entB && animPointDist(pts[pts.length - 1], entB) > 0.001) {
+                    pts.push({ x: entB.x, y: entB.y });
+                }
+                const path = buildArcLengthPath(pts);
+                if (path.total > 0) {
+                    paths.set(entA, { path, lines: items.map(item => item.line) });
+                }
+            });
+            return paths;
+        }
+
+        // ボール保持者から出るpassラインを探す。複数ある場合は
+        // 次フレームの保持者（受け手）に終点が最も近いものを選ぶ。
+        function buildTransitionPass(fA, fB) {
+            const holderA = (fA.entities || []).find(e => e.role !== 'ball' && e.hasBall);
+            if (!holderA) return null;
+            const holderB = (fB.entities || []).find(e => e.role !== 'ball' && e.hasBall) || null;
+            const candidates = (fA.lines || [])
+                .filter(l => l && l.type === 'pass')
+                .map(line => ({ line, ctrl: getAnimLineControlPoints(line) }))
+                .filter(item => item.ctrl.length >= 2)
+                .map(item => ({
+                    ...item,
+                    start: item.ctrl[0],
+                    end: item.ctrl[item.ctrl.length - 1],
+                    startDist: animPointDist(holderA, item.ctrl[0])
+                }))
+                .filter(item => item.startDist <= ANIM_PATH_MATCH_RADIUS_M);
+            if (candidates.length === 0) return null;
+            candidates.forEach(item => {
+                item.endDist = holderB ? animPointDist(holderB, item.end) : 0;
+            });
+            candidates.sort((a, b) => a.endDist - b.endDist || a.startDist - b.startDist);
+            const chosen = candidates[0];
+            const pts = [{ x: holderA.x, y: holderA.y }, ...chosen.ctrl];
+            if (holderB && animPointDist(pts[pts.length - 1], holderB) > 0.001) {
+                pts.push({ x: holderB.x, y: holderB.y });
+            }
+            const path = buildArcLengthPath(pts);
+            return path.total > 0
+                ? { path, line: chosen.line, holderA, holderB }
+                : null;
+        }
+
+        // フレームA→Bの遷移中（easeT: 0〜1）の選手・ボール位置を返す。
+        // ラインがある選手はライン上を、無い選手は従来通り直線補間で移動する。
+        function interpolateTransitionEntities(fA, fB, easeT) {
+            const t = clamp(easeT, 0, 1);
+            const playerPaths = buildTransitionPlayerPaths(fA, fB);
+            const passInfo = buildTransitionPass(fA, fB);
+            const holderA = passInfo
+                ? passInfo.holderA
+                : ((fA.entities || []).find(e => e.role !== 'ball' && e.hasBall) || null);
+            const holderPath = holderA ? playerPaths.get(holderA) : null;
+            const holderDribbles = !!(holderPath &&
+                holderPath.lines.some(l => l.type === 'dribble'));
+
+            const posByEnt = new Map();
+            (fA.entities || []).forEach(entA => {
+                if (entA.role === 'ball') return;
+                const entB = findMatchingEntity(fB, entA) || entA;
+                const info = playerPaths.get(entA);
+                posByEnt.set(entA, info
+                    ? sampleArcLengthPath(info.path, t)
+                    : {
+                        x: entA.x + (entB.x - entA.x) * t,
+                        y: entA.y + (entB.y - entA.y) * t
+                    });
+            });
+
+            const result = (fA.entities || []).map(entA => {
+                const entB = findMatchingEntity(fB, entA) || entA;
+                let pos;
+                if (entA.role === 'ball') {
+                    if (passInfo) {
+                        pos = sampleArcLengthPath(passInfo.path, t);
+                    } else if (holderA && posByEnt.has(holderA)) {
+                        // ボール単体は保持者の動き（ドリブル含む）に追従する
+                        const hp = posByEnt.get(holderA);
+                        pos = { x: hp.x + (entA.x - holderA.x), y: hp.y + (entA.y - holderA.y) };
+                    } else {
+                        pos = {
+                            x: entA.x + (entB.x - entA.x) * t,
+                            y: entA.y + (entB.y - entA.y) * t
+                        };
+                    }
+                } else {
+                    pos = posByEnt.get(entA);
+                }
+
+                let hasBall = false;
+                if (entA.role !== 'ball') {
+                    if (passInfo) {
+                        // パス中は誰も保持せずボール単体がライン上を移動し、
+                        // 到達した時点で受け手の保持表示になる
+                        hasBall = t <= 0 ? !!entA.hasBall : (t >= 1 ? !!entB.hasBall : false);
+                    } else if (holderDribbles) {
+                        // ドリブル中は保持したままラインをなぞる
+                        hasBall = t >= 1 ? !!entB.hasBall : entA === holderA;
+                    } else {
+                        hasBall = t < 0.5 ? !!entA.hasBall : !!entB.hasBall;
+                    }
+                }
+                return { ...entA, x: pos.x, y: pos.y, hasBall };
+            });
+
+            if (passInfo && t > 0 && t < 1 &&
+                !(fA.entities || []).some(e => e.role === 'ball')) {
+                const bp = sampleArcLengthPath(passInfo.path, t);
+                result.push({
+                    id: 'anim_ball', role: 'ball', label: '',
+                    x: bp.x, y: bp.y, hasBall: false
+                });
+            }
+            return result;
+        }
+
         function animationStep(now) {
             if (!isPlaying) return;
             const totalTransitions = frames.length - 1;
@@ -2848,15 +3225,7 @@
             const fA = frames[segIdx];
             const fB = frames[segIdx + 1];
 
-            const interpolatedEntities = fA.entities.map(entA => {
-                const entB = fB.entities.find(b => b.role === entA.role && b.label === entA.label) || entA;
-                return {
-                    ...entA,
-                    x: entA.x + (entB.x - entA.x) * easeT,
-                    y: entA.y + (entB.y - entA.y) * easeT,
-                    hasBall: easeT < 0.5 ? entA.hasBall : entB.hasBall
-                };
-            });
+            const interpolatedEntities = interpolateTransitionEntities(fA, fB, easeT);
 
             renderMainCanvas(interpolatedEntities);
             animRequestId = requestAnimationFrame(animationStep);
