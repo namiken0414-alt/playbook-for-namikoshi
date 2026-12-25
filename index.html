@@ -3446,6 +3446,9 @@
             closePlaybookDrawer();
             renderSavedPlaybooksList();
             updateEditingUI();
+            // setOobPadding→resizeCourtCanvas はサイズ不変時に早期returnして
+            // 再描画しないため、frames差し替え後は明示的に描き直す
+            renderAll();
             showToast('「' + entry.name + '」を読み込みました（編集中）');
         }
 
@@ -4795,6 +4798,9 @@
                             setCourtView(parsed.courtView);
                         }
                         setOobPadding(parsed.oobPadding === 'wide' ? 'wide' : 'normal', true);
+                        // setOobPadding→resizeCourtCanvas はサイズ不変時に早期returnして
+                        // 再描画しないため、frames差し替え後は明示的に描き直す
+                        renderAll();
                         showToast('JSONデータを読み込みました' + cloudSyncToastSuffix());
                         if (currentUser && firebaseDb) {
                             syncWithCloud('import', { forceUpload: true });
