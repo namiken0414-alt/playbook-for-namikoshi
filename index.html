@@ -134,7 +134,7 @@
         .tool-btn{min-height:40px}
         #play-name{width:100%;box-sizing:border-box;background:#020617;border:1px solid #334155;border-radius:10px;color:#f1f5f9;padding:8px 10px;font-size:12px;user-select:text;-webkit-user-select:text}
         #play-name::placeholder{color:#64748b}
-        .preset-btn{position:relative;min-height:36px;padding:6px 2px;border-radius:8px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden}
+        .preset-btn{position:relative;min-height:36px;padding:6px 2px;border-radius:8px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         #btn-speed,#btn-loop{min-height:34px}
         #frame-timeline>div>div{white-space:nowrap;overflow:hidden}
         .preset-btn:active{transform:scale(.96)}
@@ -145,6 +145,17 @@
         .preset-action-btn{width:100%;min-height:34px;padding:6px 4px;border-radius:8px;font-size:10.5px;font-weight:700;transition:background-color .15s,color .15s}
         #btn-preset-overwrite{background:#309ad9;color:#fff}
         @media (hover:hover){#btn-preset-overwrite:hover{background:#2684bd}}
+        #btn-preset-add{background:transparent;border:1px dashed #475569;color:#cbd5e1}
+        @media (hover:hover){#btn-preset-add:hover{border-color:#ee8323;color:#fff}}
+        #preset-add-form{display:flex;gap:4px}
+        #preset-add-form.hidden{display:none}
+        #preset-add-name{flex:1;min-width:0;box-sizing:border-box;background:#020617;border:1px solid #334155;border-radius:8px;color:#f1f5f9;padding:7px 8px;font-size:12px;user-select:text;-webkit-user-select:text}
+        #preset-add-name:focus{outline:none;border-color:#ee8323}
+        #preset-add-name::placeholder{color:#64748b}
+        #btn-preset-add-save{flex-shrink:0;min-height:34px;padding:6px 12px;border-radius:8px;background:#ee8323;color:#fff;font-size:11px;font-weight:800}
+        #btn-preset-add-cancel{flex-shrink:0;width:34px;min-height:34px;border-radius:8px;background:#1e293b;border:1px solid #334155;color:#94a3b8;font-size:13px;font-weight:700}
+        #btn-preset-delete{background:transparent;border:1px solid #7f1d1d;color:#fca5a5}
+        #btn-preset-delete.is-armed{background:#dc2626;border-color:#dc2626;color:#fff}
         #preset-status{font-size:10px;color:#94a3b8;line-height:1.5;padding:0 2px}
         .grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
         .bg-slate-700{background-color:#334155}
@@ -552,7 +563,14 @@
                     <!-- ボタンは PRESETS 配列から JS で生成する（配列に1件足すだけで増える） -->
                     <div id="preset-list" class="grid grid-cols-3 gap-1"></div>
                     <div class="space-y-1 mt-1.5">
+                        <button type="button" id="btn-preset-add" class="preset-action-btn" onclick="togglePresetAddForm()">＋ プリセットを追加</button>
+                        <div id="preset-add-form" class="hidden">
+                            <input id="preset-add-name" type="text" maxlength="24" placeholder="プリセット名" aria-label="プリセット名" onkeydown="onPresetAddNameKeydown(event)">
+                            <button type="button" id="btn-preset-add-save" onclick="confirmAddPreset()">追加</button>
+                            <button type="button" id="btn-preset-add-cancel" onclick="hidePresetAddForm()" aria-label="キャンセル">×</button>
+                        </div>
                         <button type="button" id="btn-preset-overwrite" class="preset-action-btn" onclick="overwriteSelectedPreset()">現在の配置で上書き保存</button>
+                        <button type="button" id="btn-preset-delete" class="preset-action-btn hidden" onclick="deleteSelectedPreset()">選択中のプリセットを削除</button>
                         <p id="preset-status">プリセットを選んで選手を動かし、上書き保存できます。</p>
                     </div>
                 </div>
@@ -762,7 +780,7 @@
             <span>JSONを読み込む</span>
         </button>
         <input type="file" id="json-file-input" accept=".json" class="hidden" onchange="importPlaybookJSON(event)">
-        <p class="settings-note">現在のプレー・保存済みPLAYBOOK・プリセット上書き・DHOマークを含む全体を1ファイルで保存／復元します。</p>
+        <p class="settings-note">現在のプレー・保存済みPLAYBOOK・プリセット・DHOマークを含む全体を1ファイルで保存／復元します。</p>
         <div class="settings-section">クラウド同期</div>
         <p id="settings-sync-status" class="settings-note" style="margin-top:0">ログイン状態を確認中…</p>
         <p class="settings-note">ログイン／ログアウトはホーム画面のアカウント欄から行えます。JSONを読み込んだプレーも、ログイン中は同期対象になります。</p>
@@ -4073,12 +4091,18 @@
             }
         ];
 
-        // ユーザーが上書きしたプリセット配置（localStorageに永続化し、再読み込み後も使う）
+        // ユーザーが上書きしたプリセット配置と、追加したプリセット
+        // （どちらもlocalStorageに永続化し、再読み込み後も使う。更新時刻は共通で、
+        //   Google同期ではプリセット全体をlast-write-winsで統合する）
         const PRESET_OVERRIDES_KEY = 'playbook-for-namikoshi:preset-overrides:v1';
+        const CUSTOM_PRESETS_KEY = 'playbook-for-namikoshi:custom-presets:v1';
         const PRESET_OVERRIDES_UPDATED_AT_KEY = 'playbook-for-namikoshi:preset-overrides-updated-at:v1';
         let selectedPresetId = null;
         let presetOverrides = loadPresetOverrides();
+        let customPresets = loadCustomPresets();
         let presetOverridesUpdatedAt = loadPresetOverridesUpdatedAt();
+        let presetDeleteArmedId = null;
+        let presetDeleteArmedTimer = null;
 
         function sanitizePresetEntities(entities) {
             if (!Array.isArray(entities)) return null;
@@ -4114,6 +4138,33 @@
             }
         }
 
+        // ユーザーが追加したプリセット（{ id, name, entities, custom:true }）を正規化する
+        function sanitizeCustomPresets(raw) {
+            if (!Array.isArray(raw)) return [];
+            const seen = new Set(PRESETS.map(p => p.id));
+            const result = [];
+            raw.forEach(item => {
+                if (!item || typeof item !== 'object') return;
+                const id = typeof item.id === 'string' ? item.id.trim() : '';
+                const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : '';
+                if (!id || !name || seen.has(id)) return;
+                const entities = sanitizePresetEntities(item.entities);
+                if (!entities) return;
+                seen.add(id);
+                result.push({ id, name, entities, custom: true });
+            });
+            return result.slice(0, 60);
+        }
+
+        function loadCustomPresets() {
+            try {
+                const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
+                return raw ? sanitizeCustomPresets(JSON.parse(raw)) : [];
+            } catch (err) {
+                return [];
+            }
+        }
+
         function loadPresetOverridesUpdatedAt() {
             try {
                 const value = Number(localStorage.getItem(PRESET_OVERRIDES_UPDATED_AT_KEY));
@@ -4126,6 +4177,7 @@
         function persistPresetOverrides() {
             try {
                 localStorage.setItem(PRESET_OVERRIDES_KEY, JSON.stringify(presetOverrides));
+                localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(customPresets));
                 localStorage.setItem(PRESET_OVERRIDES_UPDATED_AT_KEY, String(presetOverridesUpdatedAt || 0));
                 return true;
             } catch (err) {
@@ -4138,17 +4190,28 @@
             presetOverridesUpdatedAt = Math.max(Date.now(), (presetOverridesUpdatedAt || 0) + 1);
         }
 
-        // PRESETS 配列からプリセットボタンを生成する（配列に足すだけでボタンが増える）
+        // 既存プリセット＋ユーザーが追加したプリセット
+        function allPresets() {
+            return PRESETS.concat(customPresets);
+        }
+
+        function findPreset(id) {
+            return allPresets().find(p => p.id === id) || null;
+        }
+
+        // プリセット一覧のボタンを生成する（追加プリセットもここに並ぶ）
         function buildPresetButtons() {
             const container = document.getElementById('preset-list');
             if (!container) return;
             container.innerHTML = '';
-            PRESETS.forEach(preset => {
+            allPresets().forEach(preset => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'preset-btn';
                 btn.dataset.presetId = preset.id;
                 btn.textContent = preset.name;
+                if (preset.name.length >= 8) btn.style.fontSize = '8.5px';
+                else if (preset.name.length >= 5) btn.style.fontSize = '9.5px';
                 btn.onclick = () => applyPreset(preset.id);
                 container.appendChild(btn);
             });
@@ -4158,26 +4221,33 @@
         // 選択中プリセットのハイライト・上書き済み表示・案内文を更新する
         function updatePresetUI() {
             document.querySelectorAll('#preset-list .preset-btn').forEach(btn => {
-                const preset = PRESETS.find(p => p.id === btn.dataset.presetId);
+                const preset = findPreset(btn.dataset.presetId);
                 if (!preset) return;
                 const isSelected = preset.id === selectedPresetId;
-                const isOverridden = !!presetOverrides[preset.id];
+                const isOverridden = !preset.custom && !!presetOverrides[preset.id];
                 btn.classList.toggle('is-selected', isSelected);
                 btn.classList.toggle('is-overridden', isOverridden);
                 btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
                 btn.title = preset.name + ' 配置をセット' + (isOverridden ? '（上書き済み）' : '');
             });
+            const selected = findPreset(selectedPresetId);
+            const deleteBtn = document.getElementById('btn-preset-delete');
+            if (deleteBtn) {
+                deleteBtn.classList.toggle('hidden', !(selected && selected.custom));
+                if (presetDeleteArmedId && presetDeleteArmedId !== selectedPresetId) {
+                    disarmPresetDelete();
+                }
+            }
             const status = document.getElementById('preset-status');
             if (!status) return;
-            const selected = PRESETS.find(p => p.id === selectedPresetId);
             status.textContent = selected
-                ? '選択中: ' + selected.name + (presetOverrides[selected.id] ? '（上書き済み）' : '')
+                ? '選択中: ' + selected.name + (!selected.custom && presetOverrides[selected.id] ? '（上書き済み）' : '')
                     + '。選手を動かして上書き保存できます。'
                 : 'プリセットを選んで選手を動かし、上書き保存できます。';
         }
 
         function applyPreset(id) {
-            const preset = PRESETS.find(p => p.id === id);
+            const preset = findPreset(id);
             if (!preset) return;
             if (isPlaying) stopPlayback();
             if (preset.oob === 'wide' && oobPadding !== 'wide') {
@@ -4185,10 +4255,12 @@
             }
             pushUndoState();
             const frame = frames[currentFrameIndex];
-            const override = sanitizePresetEntities(presetOverrides[preset.id]);
-            if (override) {
-                // 上書き済み: 保存したentities全体（ディフェンス・ボール保持含む）をそのまま配置
-                frame.entities = cloneFrameData(override);
+            const stored = preset.custom
+                ? sanitizePresetEntities(preset.entities)
+                : sanitizePresetEntities(presetOverrides[preset.id]);
+            if (stored) {
+                // 追加プリセット／上書き済み: 保存したentities全体（ディフェンス・ボール保持含む）をそのまま配置
+                frame.entities = cloneFrameData(stored);
             } else {
                 const offense = Object.keys(preset.pos).map(label => ({
                     id: 'off_' + label,
@@ -4221,7 +4293,7 @@
 
         // 現在のentities全体を選択中プリセットの新しい配置として上書き保存する
         function overwriteSelectedPreset() {
-            const preset = PRESETS.find(p => p.id === selectedPresetId);
+            const preset = findPreset(selectedPresetId);
             if (!preset) {
                 showToast('先に上書きしたいプリセットを選んでください');
                 return;
@@ -4232,7 +4304,12 @@
                 showToast('保存できる選手配置がありません');
                 return;
             }
-            presetOverrides[preset.id] = cloneFrameData(entities);
+            if (preset.custom) {
+                const target = customPresets.find(p => p.id === preset.id);
+                if (target) target.entities = cloneFrameData(entities);
+            } else {
+                presetOverrides[preset.id] = cloneFrameData(entities);
+            }
             touchPresetOverrides();
             const persisted = persistPresetOverrides();
             updatePresetUI();
@@ -4240,6 +4317,121 @@
             showToast(persisted
                 ? '「' + preset.name + '」を現在の配置で上書き保存しました' + cloudSyncToastSuffix()
                 : '「' + preset.name + '」を上書きしました（保存領域に書き込めませんでした）');
+        }
+
+        // ----- プリセットの追加・削除 -----
+        function togglePresetAddForm() {
+            const form = document.getElementById('preset-add-form');
+            if (!form) return;
+            if (!form.classList.contains('hidden')) {
+                hidePresetAddForm();
+                return;
+            }
+            const frame = frames[currentFrameIndex];
+            if (!sanitizePresetEntities(frame ? frame.entities : null)) {
+                showToast('保存できる選手配置がありません');
+                return;
+            }
+            form.classList.remove('hidden');
+            const input = document.getElementById('preset-add-name');
+            if (input) {
+                input.value = '';
+                setTimeout(() => input.focus(), 0);
+            }
+        }
+
+        function hidePresetAddForm() {
+            const form = document.getElementById('preset-add-form');
+            if (form) form.classList.add('hidden');
+        }
+
+        function onPresetAddNameKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                confirmAddPreset();
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                hidePresetAddForm();
+            }
+        }
+
+        // 現在のフレームの選手配置（ボール保持含む）を名前付きの新しいプリセットとして追加する
+        function confirmAddPreset() {
+            const input = document.getElementById('preset-add-name');
+            const name = input ? input.value.trim().slice(0, 24) : '';
+            if (!name) {
+                showToast('プリセット名を入力してください');
+                if (input) input.focus();
+                return;
+            }
+            if (allPresets().some(p => p.name.toLowerCase() === name.toLowerCase())) {
+                showToast('同じ名前のプリセットがあります');
+                if (input) input.focus();
+                return;
+            }
+            const frame = frames[currentFrameIndex];
+            const entities = sanitizePresetEntities(frame ? frame.entities : null);
+            if (!entities) {
+                showToast('保存できる選手配置がありません');
+                hidePresetAddForm();
+                return;
+            }
+            const preset = {
+                id: 'custom_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 1000000).toString(36),
+                name,
+                entities: cloneFrameData(entities),
+                custom: true
+            };
+            customPresets.push(preset);
+            selectedPresetId = preset.id;
+            hidePresetAddForm();
+            touchPresetOverrides();
+            const persisted = persistPresetOverrides();
+            buildPresetButtons();
+            queuePresetCloudSync();
+            showToast(persisted
+                ? '「' + name + '」をプリセットに追加しました' + cloudSyncToastSuffix()
+                : '「' + name + '」を追加しました（保存領域に書き込めませんでした）');
+        }
+
+        function disarmPresetDelete() {
+            presetDeleteArmedId = null;
+            if (presetDeleteArmedTimer) {
+                clearTimeout(presetDeleteArmedTimer);
+                presetDeleteArmedTimer = null;
+            }
+            const btn = document.getElementById('btn-preset-delete');
+            if (btn) {
+                btn.classList.remove('is-armed');
+                btn.textContent = '選択中のプリセットを削除';
+            }
+        }
+
+        // 誤操作防止に2回押しで削除する（確認ダイアログは使わない）
+        function deleteSelectedPreset() {
+            const preset = findPreset(selectedPresetId);
+            if (!preset || !preset.custom) return;
+            if (presetDeleteArmedId !== preset.id) {
+                presetDeleteArmedId = preset.id;
+                const btn = document.getElementById('btn-preset-delete');
+                if (btn) {
+                    btn.classList.add('is-armed');
+                    btn.textContent = 'もう一度押すと「' + preset.name + '」を削除';
+                }
+                if (presetDeleteArmedTimer) clearTimeout(presetDeleteArmedTimer);
+                presetDeleteArmedTimer = setTimeout(disarmPresetDelete, 3500);
+                return;
+            }
+            disarmPresetDelete();
+            customPresets = customPresets.filter(p => p.id !== preset.id);
+            selectedPresetId = null;
+            touchPresetOverrides();
+            const persisted = persistPresetOverrides();
+            buildPresetButtons();
+            queuePresetCloudSync();
+            showToast(persisted
+                ? '「' + preset.name + '」を削除しました' + cloudSyncToastSuffix()
+                : '「' + preset.name + '」を削除しました（保存領域に書き込めませんでした）');
         }
 
 
@@ -4872,33 +5064,46 @@
             };
         }
 
-        // プリセット上書き全体をupdatedAtのlast-write-winsで統合する。
-        function mergePresetCollections(localOverrides, localUpdatedAt, cloudState) {
+        // プリセット（上書き＋追加分）全体をupdatedAtのlast-write-winsで統合する。
+        // localState / cloudState は { overrides, customPresets } 形式。
+        function mergePresetCollections(localState, localUpdatedAt, cloudState) {
             const local = {
-                overrides: JSON.parse(JSON.stringify(localOverrides || {})),
+                overrides: JSON.parse(JSON.stringify((localState && localState.overrides) || {})),
+                customPresets: JSON.parse(JSON.stringify((localState && localState.customPresets) || [])),
                 updatedAt: Number(localUpdatedAt) || 0
             };
             if (!cloudState) {
                 return {
                     overrides: local.overrides,
+                    customPresets: local.customPresets,
                     updatedAt: local.updatedAt,
-                    upload: local.updatedAt > 0 || Object.keys(local.overrides).length > 0,
+                    upload: local.updatedAt > 0 || Object.keys(local.overrides).length > 0
+                        || local.customPresets.length > 0,
                     adopted: false
                 };
             }
             const cloud = {
                 overrides: JSON.parse(JSON.stringify(cloudState.overrides || {})),
+                customPresets: JSON.parse(JSON.stringify(cloudState.customPresets || [])),
                 updatedAt: Number(cloudState.updatedAt) || 0
             };
             if (cloud.updatedAt > local.updatedAt) {
-                return { overrides: cloud.overrides, updatedAt: cloud.updatedAt, upload: false, adopted: true };
+                return {
+                    overrides: cloud.overrides, customPresets: cloud.customPresets,
+                    updatedAt: cloud.updatedAt, upload: false, adopted: true
+                };
             }
             if (local.updatedAt > cloud.updatedAt) {
-                return { overrides: local.overrides, updatedAt: local.updatedAt, upload: true, adopted: false };
+                return {
+                    overrides: local.overrides, customPresets: local.customPresets,
+                    updatedAt: local.updatedAt, upload: true, adopted: false
+                };
             }
-            const same = stableStringify(local.overrides) === stableStringify(cloud.overrides);
+            const same = stableStringify({ overrides: local.overrides, customPresets: local.customPresets })
+                === stableStringify({ overrides: cloud.overrides, customPresets: cloud.customPresets });
             return {
                 overrides: local.overrides,
+                customPresets: local.customPresets,
                 updatedAt: local.updatedAt,
                 upload: !same,
                 adopted: false
@@ -4992,6 +5197,7 @@
                 ? data.overrides : data;
             return {
                 overrides: sanitizePresetOverrides(source),
+                customPresets: sanitizeCustomPresets(data.customPresets),
                 updatedAt: timestampMsFromValue(data.updatedAtMs) || timestampMsFromValue(data.updatedAt)
             };
         }
@@ -5045,6 +5251,7 @@
                 savedPlaybooks,
                 playbookTombstones,
                 presetOverrides,
+                customPresets,
                 presetOverridesUpdatedAt
             });
         }
@@ -5060,6 +5267,7 @@
                 savedPlaybooks: merged.entries,
                 playbookTombstones: merged.tombstones,
                 presetOverrides: sanitizePresetOverrides(source.presetOverrides),
+                customPresets: sanitizeCustomPresets(source.customPresets),
                 presetOverridesUpdatedAt: timestampMsFromValue(source.presetOverridesUpdatedAt)
             };
         }
@@ -5069,15 +5277,19 @@
             savedPlaybooks = state.savedPlaybooks;
             playbookTombstones = state.playbookTombstones;
             presetOverrides = state.presetOverrides;
+            customPresets = state.customPresets;
             presetOverridesUpdatedAt = state.presetOverridesUpdatedAt;
             if (editingPlaybookId && !savedPlaybooks.some(pb => pb.id === editingPlaybookId)) {
                 editingPlaybookId = null;
+            }
+            if (selectedPresetId && !findPreset(selectedPresetId)) {
+                selectedPresetId = null;
             }
             persistLocalPlaybookState();
             persistPresetOverrides();
             renderSavedPlaybooksList();
             updateEditingUI();
-            updatePresetUI();
+            buildPresetButtons();
             updateHomeUI();
         }
 
@@ -5125,13 +5337,19 @@
                         cached.savedPlaybooks, cached.playbookTombstones
                     );
                     const mergedPresets = mergePresetCollections(
-                        current.presetOverrides, current.presetOverridesUpdatedAt,
-                        { overrides: cached.presetOverrides, updatedAt: cached.presetOverridesUpdatedAt }
+                        { overrides: current.presetOverrides, customPresets: current.customPresets },
+                        current.presetOverridesUpdatedAt,
+                        {
+                            overrides: cached.presetOverrides,
+                            customPresets: cached.customPresets,
+                            updatedAt: cached.presetOverridesUpdatedAt
+                        }
                     );
                     applyWorkingLocalState({
                         savedPlaybooks: mergedPlays.entries,
                         playbookTombstones: mergedPlays.tombstones,
                         presetOverrides: mergedPresets.overrides,
+                        customPresets: mergedPresets.customPresets,
                         presetOverridesUpdatedAt: mergedPresets.updatedAt
                     });
                 } else {
@@ -5140,7 +5358,7 @@
             } else if (previousOwner !== null) {
                 applyWorkingLocalState({
                     savedPlaybooks: [], playbookTombstones: [],
-                    presetOverrides: {}, presetOverridesUpdatedAt: 0
+                    presetOverrides: {}, customPresets: [], presetOverridesUpdatedAt: 0
                 });
             }
             // previousOwner===null かつキャッシュ無し: 現在の未ログインデータをそのまま移行する
@@ -5157,7 +5375,7 @@
             const anonymous = loadStashedLocalState('anonymous');
             applyWorkingLocalState(anonymous || {
                 savedPlaybooks: [], playbookTombstones: [],
-                presetOverrides: {}, presetOverridesUpdatedAt: 0
+                presetOverrides: {}, customPresets: [], presetOverridesUpdatedAt: 0
             });
             localDataOwnerUid = null;
             persistLocalDataOwnerUid();
@@ -5567,6 +5785,7 @@
             try {
                 await cloudPresetsRef(uid).set({
                     overrides: cloneFrameData(presetOverrides),
+                    customPresets: cloneFrameData(customPresets),
                     updatedAt: presetOverridesUpdatedAt,
                     updatedAtMs: presetOverridesUpdatedAt
                 });
@@ -5667,9 +5886,13 @@
 
         function applyMergedPresets(result) {
             presetOverrides = sanitizePresetOverrides(result.overrides);
+            customPresets = sanitizeCustomPresets(result.customPresets);
             presetOverridesUpdatedAt = result.updatedAt || 0;
+            if (selectedPresetId && !findPreset(selectedPresetId)) {
+                selectedPresetId = null;
+            }
             persistPresetOverrides();
-            updatePresetUI();
+            buildPresetButtons();
         }
 
         async function syncWithCloud(reason, options) {
@@ -5702,7 +5925,8 @@
                     const cloudPresetState = presetSnapshot.exists
                         ? sanitizeCloudPresetState(presetSnapshot.data()) : null;
                     const presetMerge = mergePresetCollections(
-                        presetOverrides, presetOverridesUpdatedAt, cloudPresetState
+                        { overrides: presetOverrides, customPresets },
+                        presetOverridesUpdatedAt, cloudPresetState
                     );
                     applyMergedPresets(presetMerge);
 
@@ -5830,7 +6054,10 @@
                     if (!currentUser || currentUser.uid !== uid) return;
                     presetSnapshotPending = !!(snapshot.metadata && snapshot.metadata.hasPendingWrites);
                     const cloudState = snapshot.exists ? sanitizeCloudPresetState(snapshot.data()) : null;
-                    const result = mergePresetCollections(presetOverrides, presetOverridesUpdatedAt, cloudState);
+                    const result = mergePresetCollections(
+                        { overrides: presetOverrides, customPresets },
+                        presetOverridesUpdatedAt, cloudState
+                    );
                     applyMergedPresets(result);
                     if (result.upload) {
                         uploadPresetState(uid, { force: false })
@@ -5871,6 +6098,7 @@
                 savedPlaybooks,
                 playbookTombstones,
                 presetOverrides,
+                customPresets,
                 presetOverridesUpdatedAt
             };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -5921,12 +6149,23 @@
                             playbookTombstones = mergedImported.tombstones;
                             persistLocalPlaybookState();
                         }
+                        let presetImported = false;
                         if (parsed.presetOverrides && typeof parsed.presetOverrides === 'object' && !Array.isArray(parsed.presetOverrides)) {
                             presetOverrides = sanitizePresetOverrides(parsed.presetOverrides);
+                            presetImported = true;
+                        }
+                        if (Array.isArray(parsed.customPresets)) {
+                            customPresets = sanitizeCustomPresets(parsed.customPresets);
+                            presetImported = true;
+                        }
+                        if (presetImported) {
                             // 明示的な復元として扱い、ログイン中はクラウドへも同期する
+                            if (selectedPresetId && !findPreset(selectedPresetId)) {
+                                selectedPresetId = null;
+                            }
                             touchPresetOverrides();
                             persistPresetOverrides();
-                            updatePresetUI();
+                            buildPresetButtons();
                         }
                         editingPlaybookId = null;
                         renderSavedPlaybooksList();
