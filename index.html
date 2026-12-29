@@ -10,7 +10,28 @@
         * {
             box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
+            /* 長押しでコートや画面全体が青く選択されるブラウザ標準動作を止める */
+            -webkit-user-select: none;
             user-select: none;
+            -webkit-touch-callout: none;
+        }
+        /* 文字入力欄だけは選択・コピー・貼り付けを通常どおり使えるようにする */
+        input[type="text"], textarea, [contenteditable="true"] {
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-touch-callout: default;
+        }
+        ::selection {
+            background: transparent;
+            color: inherit;
+        }
+        input[type="text"]::selection, textarea::selection,
+        [contenteditable="true"]::selection {
+            background: rgba(48, 154, 217, .45);
+            color: inherit;
+        }
+        img, canvas {
+            -webkit-user-drag: none;
         }
         html, body {
             margin: 0;
@@ -32,6 +53,9 @@
         canvas {
             touch-action: none;
             display: block;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
         }
         /* コート全体が常に見切れず収まるようにする */
         #canvas-container {
@@ -247,6 +271,26 @@
         #btn-point-toggle{background:#ee8323;border-color:#ee8323;color:#fff}
         #btn-point-delete{color:#fda4af}
         @media (hover:hover){.point-edit-btn:not(:disabled):hover{background:#334155}#btn-point-toggle:not(:disabled):hover{background:#f58d33}}
+        /* 線を描き終えた直後、終点の近くに出る種類ピッカー。
+           次の操作を始めたら閉じるので、描画やポイントドラッグの邪魔をしない */
+        #line-type-picker{position:absolute;z-index:40;display:flex;align-items:stretch;gap:4px;padding:5px;border-radius:16px;background:rgba(15,23,42,.96);border:1px solid #475569;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+        #line-type-picker.hidden{display:none}
+        .line-type-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:54px;min-height:46px;padding:5px 7px;border-radius:11px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:10.5px;font-weight:900;letter-spacing:.03em;line-height:1;white-space:nowrap}
+        .line-type-btn svg{width:22px;height:14px}
+        .line-type-btn:active{transform:scale(.96)}
+        .line-type-btn.is-active{background:#ee8323;border-color:#ee8323;color:#fff}
+        #line-type-close{width:28px;border-radius:11px;color:#94a3b8;font-size:15px;font-weight:800;line-height:1}
+        #line-type-close:active{transform:scale(.94)}
+        @media (hover:hover){.line-type-btn:not(.is-active):hover{background:#334155;color:#fff}#line-type-close:hover{background:#1e293b;color:#fff}}
+        @media (max-width:560px){#line-type-picker{gap:3px;padding:4px}.line-type-btn{min-width:50px;min-height:44px;padding:5px 5px;font-size:10px}}
+        /* 長押しメニュー内の線の種類切替（ピッカーを閉じた後でも直せるように） */
+        #ctx-line-types.hidden{display:none}
+        .ctx-line-type-label{font-size:10px;font-weight:800;letter-spacing:.08em;color:#94a3b8;padding:2px 4px 5px}
+        .ctx-line-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+        .ctx-line-type-btn{padding:7px 4px;border-radius:9px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:10.5px;font-weight:900;white-space:nowrap}
+        .ctx-line-type-btn:active{transform:scale(.96)}
+        .ctx-line-type-btn.is-active{background:#ee8323;border-color:#ee8323;color:#fff}
+        @media (hover:hover){.ctx-line-type-btn:not(.is-active):hover{background:#334155;color:#fff}}
         .saved-item-main{flex:1;min-width:0}
         .saved-item-name{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .saved-item-meta{font-size:9.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
@@ -295,7 +339,7 @@
     <section id="home-screen" aria-label="ホーム画面">
         <div class="home-inner">
             <div class="home-team">TADOTSU BASKETBALL TEAM</div>
-            <img id="home-logo" class="home-logo" alt="RED DEVILS デビルロゴ">
+            <img id="home-logo" class="home-logo" alt="RED DEVILS デビルロゴ" draggable="false">
             <h1 class="home-title">RED DEVILS</h1>
             <div class="home-subtitle">Playbook for Namikoshi</div>
             <div class="home-actions">
@@ -319,7 +363,7 @@
                 </div>
                 <div id="home-account-signed-in" class="hidden">
                     <div class="home-user-card">
-                        <img id="home-user-avatar" class="home-user-avatar hidden" alt="" referrerpolicy="no-referrer">
+                        <img id="home-user-avatar" class="home-user-avatar hidden" alt="" referrerpolicy="no-referrer" draggable="false">
                         <div id="home-user-initial" class="home-user-initial" aria-hidden="true">G</div>
                         <div class="home-user-main">
                             <div id="home-user-name" class="home-user-name">Googleアカウント</div>
@@ -490,7 +534,7 @@
                         </button>
                     </div>
                     <p class="text-[10px] text-slate-400 leading-relaxed mt-2 px-1">
-                        線は始点・中間点・終点のポイントで形が決まります。線を選択するとポイントが表示され、○は滑らかな点、◆は鋭く折れる角の点です。選択ツールで選択中の線をタップするとポイントを追加でき、点をダブルタップすると角／丸を切り替えられます。
+                        線を描き終えると、線の近くに MOVE / PASS / SCREEN / DRIBBLE が出るので、種類は後から選べます（描く前に選んでおくこともできます）。線を選択するとポイントが表示され、○は滑らかな点、◆は鋭く折れる角の点です。選択ツールで選択中の線をタップするとポイントを追加でき、点をダブルタップすると角／丸を切り替えられます。
                     </p>
                 </div>
 
@@ -572,6 +616,15 @@
             <!-- 長押し・右クリック用クイックメニュー -->
             <div id="context-menu"
                 class="hidden fixed z-50 min-w-[148px] bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl shadow-2xl p-1.5 space-y-1">
+                <div id="ctx-line-types" class="hidden">
+                    <div class="ctx-line-type-label">線の種類</div>
+                    <div class="ctx-line-type-grid" role="group" aria-label="線の種類">
+                        <button type="button" class="ctx-line-type-btn" data-ctx-line-type="cut" aria-pressed="false" onclick="contextMenuLineType('cut')">MOVE</button>
+                        <button type="button" class="ctx-line-type-btn" data-ctx-line-type="pass" aria-pressed="false" onclick="contextMenuLineType('pass')">PASS</button>
+                        <button type="button" class="ctx-line-type-btn" data-ctx-line-type="screen" aria-pressed="false" onclick="contextMenuLineType('screen')">SCREEN</button>
+                        <button type="button" class="ctx-line-type-btn" data-ctx-line-type="dribble" aria-pressed="false" onclick="contextMenuLineType('dribble')">DRIBBLE</button>
+                    </div>
+                </div>
                 <button id="ctx-duplicate" onclick="contextMenuAction('duplicate')"
                     class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-slate-100 hover:bg-slate-800 transition-colors">
                     <svg class="w-4 h-4 text-[#309ad9]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -617,6 +670,27 @@
                 <button type="button" id="btn-point-add" class="point-edit-btn" onclick="addPointToSelectedLine()">＋ ポイント追加</button>
                 <button type="button" id="btn-point-toggle" class="point-edit-btn" onclick="toggleSelectedPointCorner()" disabled>角にする</button>
                 <button type="button" id="btn-point-delete" class="point-edit-btn" onclick="deleteSelectedPoint()" disabled>ポイント削除</button>
+            </div>
+
+            <!-- 線を描き終えた直後の種類ピッカー（終点の近くに出て、次の操作で閉じる） -->
+            <div id="line-type-picker" class="hidden" role="toolbar" aria-label="描いた線の種類">
+                <button type="button" class="line-type-btn" data-line-type="cut" aria-pressed="false" onclick="chooseDrawnLineType('cut')">
+                    <svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c4-6 10-7 16-4"/><polyline points="14 3 19 8 13 11"/></svg>
+                    <span>MOVE</span>
+                </button>
+                <button type="button" class="line-type-btn" data-line-type="pass" aria-pressed="false" onclick="chooseDrawnLineType('pass')">
+                    <svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="8" x2="17" y2="8" stroke-dasharray="3.5 3"/><polyline points="14 3 19 8 14 13"/></svg>
+                    <span>PASS</span>
+                </button>
+                <button type="button" class="line-type-btn" data-line-type="screen" aria-pressed="false" onclick="chooseDrawnLineType('screen')">
+                    <svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c4-5 9-6 15-4"/><line x1="19" y1="2" x2="19" y2="14"/></svg>
+                    <span>SCREEN</span>
+                </button>
+                <button type="button" class="line-type-btn" data-line-type="dribble" aria-pressed="false" onclick="chooseDrawnLineType('dribble')">
+                    <svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8c2-4 4-4 6 0s4 4 6 0c1.5-3 3-3.5 5-1"/><polyline points="15 3 20 8 15 13"/></svg>
+                    <span>DRIBBLE</span>
+                </button>
+                <button type="button" id="line-type-close" onclick="hideLineTypePicker()" title="種類選択を閉じる" aria-label="種類選択を閉じる">×</button>
             </div>
 
             <!-- ステータス／操作ヒントバッジ -->
@@ -798,6 +872,8 @@
         let selectedPoint = null;
         let lastPointTap = null; // { lineId, index, time } ダブルタップ判定用
         let contextMenuState = null; // { lineId, pointIndex, clientX, clientY }
+        // 線を描き終えた直後だけ出す種類ピッカー { frameIndex, lineId, undoPushed }
+        let lineTypePickerState = null;
 
         let isPlaying = false;
         let playSpeed = 1.0;
@@ -851,12 +927,19 @@
 
             canvas.addEventListener('pointerdown', onCanvasPointerDown);
             canvas.addEventListener('contextmenu', onCanvasContextMenu);
+            // 長押しで画面全体が青く選択されたり、画像ドラッグや標準メニューが
+            // 出たりしないようにする（文字入力欄の中だけは通常どおり）。
+            // コート上の長押しメニューは canvas 側の contextmenu で先に開く。
+            document.addEventListener('selectstart', preventBrowserSelectionOutsideTextEntry);
+            document.addEventListener('dragstart', preventBrowserSelectionOutsideTextEntry);
+            document.addEventListener('contextmenu', preventNativeContextMenuOutsideTextEntry);
             window.addEventListener('pointermove', onCanvasPointerMove);
             window.addEventListener('pointerup', onCanvasPointerUp);
             window.addEventListener('pointerdown', onGlobalPointerDown);
             window.addEventListener('keydown', onKeyDown);
             window.addEventListener('resize', () => {
                 hideContextMenu();
+                hideLineTypePicker();
                 resizeCourtCanvas();
             });
             // iPad等のWebViewではツールバーの出入りや回転で表示領域だけが変わり、
@@ -973,7 +1056,23 @@
         // ラインをポイント列形式に整えて返す（整えられない場合は null）。
         // 冪等: 明示された corner は何度通しても変わらない。
         function normalizeLine(line) {
-            const pts = normalizeLinePoints(line);
+            let pts = null;
+            if (line.type === 'pass' && Array.isArray(line.points)
+                && line.points.filter(isFinitePoint).length >= 2) {
+                // PASSの表示・再生は始点→終点の直線のまま（normalizeLinePointsが
+                // 直線化を担う）だが、描いたポイント列自体は残す。後からMOVE等へ
+                // 種類を変えた時に、描いた曲線・角がそのまま戻るようにするため。
+                pts = normalizeLinePoints({ ...line, type: 'cut' });
+                if (pts) {
+                    if (isFinitePoint(line.start)) {
+                        pts[0] = { x: Number(line.start.x), y: Number(line.start.y), corner: false };
+                    }
+                    if (isFinitePoint(line.end)) {
+                        pts[pts.length - 1] = { x: Number(line.end.x), y: Number(line.end.y), corner: false };
+                    }
+                }
+            }
+            if (!pts) pts = normalizeLinePoints(line);
             if (!pts) return null;
             line.points = pts;
             syncLineEndpoints(line);
@@ -1198,7 +1297,10 @@
         // ==========================================
         // 6. ツール切替・履歴（Undo）・戻る操作
         // ==========================================
-        function setActiveTool(tool) {
+        function setActiveTool(tool, keepLineTypePicker = false) {
+            // ツールを切り替える操作を始めたら、描画直後の種類ピッカーは閉じる
+            // （ピッカー自身が次の線の種類としてツールを合わせる時だけ残す）
+            if (!keepLineTypePicker) hideLineTypePicker();
             activeTool = tool;
             if (tool === 'dho') showToast('コートをタップしてDHOマークを配置');
             document.querySelectorAll('.tool-btn').forEach(btn => {
@@ -1419,6 +1521,10 @@
                 return;
             }
             if (e.key === 'Escape') {
+                if (lineTypePickerState) {
+                    hideLineTypePicker();
+                    return;
+                }
                 const settingsPanel = document.getElementById('settings-panel');
                 if (settingsPanel && settingsPanel.classList.contains('is-open')) {
                     closeSettingsPanel();
@@ -2350,6 +2456,7 @@
             renderMainCanvas();
             renderTimeline();
             updateActionButtonsUI();
+            syncLineTypePicker();
             updatePointEditBar();
         }
 
@@ -2514,7 +2621,11 @@
             const bar = document.getElementById('point-edit-bar');
             if (!bar) return;
             const line = getSelectedLine();
-            if (!line || line.type === 'pass' || isPlaying) {
+            // 種類ピッカーが出ている間はポイント編集バーを隠し、選択に集中できるようにする
+            const pickerOpenForLine = line && lineTypePickerState
+                && lineTypePickerState.frameIndex === currentFrameIndex
+                && lineTypePickerState.lineId === line.id;
+            if (!line || line.type === 'pass' || isPlaying || pickerOpenForLine) {
                 bar.classList.add('hidden');
                 return;
             }
@@ -2534,6 +2645,152 @@
                 toggleBtn.textContent = chosen && chosen.point.corner ? '丸にする' : '角にする';
             }
             if (deleteBtn) deleteBtn.disabled = !chosen;
+        }
+
+        // ==========================================
+        // 9.6 線の種類ピッカー（描き終えた直後に終点の近くへ出す）
+        // 種類は描く前に選ばなくてもよく、描いた後でここから変えられる。
+        // 選んだ種類は次の線のツールにも合わせる。ピッカーは開いたまま
+        // 別の種類をタップして直すこともでき、次の操作を始めたら閉じる。
+        // ==========================================
+        const LINE_TYPE_LABELS = { cut: 'MOVE', pass: 'PASS', screen: 'SCREEN', dribble: 'DRIBBLE' };
+
+        function getLineTypePickerLine() {
+            if (!lineTypePickerState) return null;
+            if (lineTypePickerState.frameIndex !== currentFrameIndex) return null;
+            const frame = frames[currentFrameIndex];
+            if (!frame) return null;
+            return frame.lines.find(l => l.id === lineTypePickerState.lineId) || null;
+        }
+
+        function showLineTypePicker(line) {
+            if (!line) return;
+            lineTypePickerState = {
+                frameIndex: currentFrameIndex,
+                lineId: line.id,
+                undoPushed: false
+            };
+            syncLineTypePicker();
+            updatePointEditBar();
+        }
+
+        function hideLineTypePicker() {
+            const picker = document.getElementById('line-type-picker');
+            const wasOpen = !!lineTypePickerState;
+            lineTypePickerState = null;
+            if (picker) picker.classList.add('hidden');
+            // 閉じたらポイント編集バーを戻す（選択中ラインがある場合）
+            if (wasOpen) updatePointEditBar();
+        }
+
+        function syncLineTypePicker() {
+            const picker = document.getElementById('line-type-picker');
+            if (!picker) return;
+            const line = getLineTypePickerLine();
+            const stillSelected = line && selectedItem
+                && selectedItem.kind === 'line' && selectedItem.id === line.id;
+            if (!line || !stillSelected || isPlaying || homeScreenOpen) {
+                if (lineTypePickerState) hideLineTypePicker();
+                else picker.classList.add('hidden');
+                return;
+            }
+            picker.classList.remove('hidden');
+            picker.querySelectorAll('[data-line-type]').forEach(btn => {
+                const active = btn.dataset.lineType === line.type;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            positionLineTypePicker(line, picker);
+        }
+
+        // 終点の近くに出すが、終点・中間ポイントそのものは覆わない位置を選ぶ。
+        // 候補（上／下／左右寄せ）を、画面内へ収まるかとポイントを覆うかで採点する。
+        function positionLineTypePicker(line, picker) {
+            const container = document.getElementById('canvas-container');
+            if (!container || !canvas) return;
+            const containerRect = container.getBoundingClientRect();
+            const canvasRect = canvas.getBoundingClientRect();
+            if (canvasRect.width <= 0 || canvasRect.height <= 0) return;
+            const tf = getCanvasMetricTransform(canvasRect.width, canvasRect.height);
+            const pts = ensureLinePoints(line);
+            if (pts.length < 2) return;
+            const pointPx = pts.map(pt => {
+                const pos = tf.toPx(pt.x, pt.y);
+                return {
+                    x: canvasRect.left - containerRect.left + pos.x,
+                    y: canvasRect.top - containerRect.top + pos.y
+                };
+            });
+            const anchor = pointPx[pointPx.length - 1];
+            const pickerW = picker.offsetWidth;
+            const pickerH = picker.offsetHeight;
+            if (pickerW <= 0 || pickerH <= 0) return;
+
+            const gap = 28; // 終点の中心から離し、ポイントをつかめるようにする
+            const candidates = [
+                { left: anchor.x - pickerW / 2, top: anchor.y - pickerH - gap },
+                { left: anchor.x - pickerW / 2, top: anchor.y + gap },
+                { left: anchor.x - pickerW + 28, top: anchor.y - pickerH - gap },
+                { left: anchor.x - 28, top: anchor.y - pickerH - gap },
+                { left: anchor.x - pickerW + 28, top: anchor.y + gap },
+                { left: anchor.x - 28, top: anchor.y + gap }
+            ];
+
+            let best = null;
+            candidates.forEach((cand, pref) => {
+                const left = clamp(cand.left, 6, Math.max(6, container.clientWidth - pickerW - 6));
+                const top = clamp(cand.top, 6, Math.max(6, container.clientHeight - pickerH - 6));
+                let score = pref * 4
+                    + Math.abs(left - cand.left) + Math.abs(top - cand.top);
+                pointPx.forEach(pt => {
+                    if (pt.x >= left - 14 && pt.x <= left + pickerW + 14
+                        && pt.y >= top - 14 && pt.y <= top + pickerH + 14) {
+                        score += 1000;
+                    }
+                });
+                if (!best || score < best.score) best = { left, top, score };
+            });
+            picker.style.left = `${Math.round(best.left)}px`;
+            picker.style.top = `${Math.round(best.top)}px`;
+        }
+
+        // 線の種類を変える。ポイント列はそのまま残すので、PASS（直線表示）に
+        // しても後でMOVE等へ戻せば描いた曲線・角が復活する。
+        function changeLineType(line, type, pushUndo) {
+            if (!line || !LINE_TYPE_LABELS[type] || line.type === type) return false;
+            if (pushUndo) pushUndoState();
+            ensureLinePoints(line);
+            line.type = type;
+            syncLineEndpoints(line);
+            selectedItem = { kind: 'line', id: line.id };
+            if (type === 'pass') selectedPoint = null;
+            return true;
+        }
+
+        function chooseDrawnLineType(type) {
+            const line = getLineTypePickerLine();
+            if (!line || !LINE_TYPE_LABELS[type]) return;
+            // ピッカー内で何度か選び直しても、Undoは「描いた直後の種類へ戻る」
+            // 1回分だけにする
+            if (changeLineType(line, type, !lineTypePickerState.undoPushed)) {
+                lineTypePickerState.undoPushed = true;
+            }
+            // 次の線も同じ種類で描き始められるようツール表示を合わせる
+            // （描く前に選び直さなくても、描いた後でまた変えられる）
+            setActiveTool(type, true);
+            renderAll();
+        }
+
+        // 長押しメニューからの種類変更（ピッカーを閉じた後でも直せる）
+        function contextMenuLineType(type) {
+            hideContextMenu();
+            const line = getSelectedLine();
+            if (!line || !LINE_TYPE_LABELS[type]) return;
+            if (changeLineType(line, type, true)) {
+                showToast(`${LINE_TYPE_LABELS[type]} にしました`);
+            }
+            setActiveTool(type);
+            renderAll();
         }
 
         // 曲線上の最も近い位置（区間番号と、曲線上の正確な座標）を返す
@@ -2663,6 +2920,9 @@
             let bestIdx = -1;
             let bestDist = Infinity;
             pts.forEach((pt, i) => {
+                // PASSは直線表示で中間ポイントが見えないため、つかめるのは両端だけ
+                // （中間ポイント列自体は種類変更用に保持している）
+                if (line.type === 'pass' && i > 0 && i < pts.length - 1) return;
                 const pos = toPx(pt.x, pt.y);
                 const d = Math.hypot(px - pos.x, py - pos.y);
                 if (d <= radiusPx && d < bestDist) {
@@ -2726,8 +2986,44 @@
             }
         }
 
+        // ブラウザ標準の文字選択・画像ドラッグ・長押しメニューは、文字入力欄の
+        // 中だけ通常どおりにし、それ以外（コート全体を含む）では止める。
+        // アプリ側の長押しメニュー（ポイント操作など）は従来どおり開く。
+        function isTextEntryTarget(target) {
+            return !!(target && target.closest
+                && target.closest('input[type="text"], textarea, [contenteditable="true"]'));
+        }
+
+        function isNativeMenuTarget(target) {
+            return !!(target && target.closest
+                && target.closest('input, textarea, select, [contenteditable="true"]'));
+        }
+
+        function preventBrowserSelectionOutsideTextEntry(e) {
+            if (!isTextEntryTarget(e.target)) e.preventDefault();
+        }
+
+        function preventNativeContextMenuOutsideTextEntry(e) {
+            if (!isNativeMenuTarget(e.target)) e.preventDefault();
+        }
+
+        function clearBrowserSelection() {
+            // 入力欄の中の選択も残さない（コートを触った時に青い選択が残らないように）
+            const active = document.activeElement;
+            if (active && isTextEntryTarget(active)
+                && typeof active.setSelectionRange === 'function') {
+                try {
+                    const end = active.value ? active.value.length : 0;
+                    active.setSelectionRange(end, end);
+                } catch (err) { /* 選択範囲を持てない入力欄では何もしない */ }
+            }
+            const sel = window.getSelection && window.getSelection();
+            if (sel && !sel.isCollapsed) sel.removeAllRanges();
+        }
+
         function openContextMenuAt(clientX, clientY) {
             if (isPlaying) stopPlayback();
+            clearBrowserSelection();
             contextMenuState = null;
 
             // 選択中ラインのポイント上なら、そのポイントのメニューを出す
@@ -2781,6 +3077,19 @@
                 delBtn.classList.add('hidden');
                 divEl.classList.add('hidden');
             }
+            // 線が対象の時は、種類（MOVE / PASS / SCREEN / DRIBBLE）もここで変えられる
+            const typeSection = document.getElementById('ctx-line-types');
+            const menuLine = getSelectedLine();
+            if (typeSection) {
+                typeSection.classList.toggle('hidden', !menuLine);
+                if (menuLine) {
+                    typeSection.querySelectorAll('[data-ctx-line-type]').forEach(btn => {
+                        const active = btn.dataset.ctxLineType === menuLine.type;
+                        btn.classList.toggle('is-active', active);
+                        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    });
+                }
+            }
             if (addBtn) addBtn.classList.toggle('hidden', !onLineBody);
             if (toggleBtn) toggleBtn.classList.toggle('hidden', !isMidPoint);
             if (pointDelBtn) pointDelBtn.classList.toggle('hidden', !isMidPoint);
@@ -2812,6 +3121,11 @@
         }
 
         function onGlobalPointerDown(e) {
+            // 種類ピッカーの外で次の操作を始めたら、選ばなくても閉じる
+            const picker = document.getElementById('line-type-picker');
+            if (picker && lineTypePickerState && !picker.contains(e.target)) {
+                hideLineTypePicker();
+            }
             const menu = document.getElementById('context-menu');
             if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target)) {
                 hideContextMenu();
@@ -2921,10 +3235,19 @@
 
         function onCanvasPointerDown(e) {
             hideContextMenu();
+            // 次の描画・ポイントドラッグ等を始めたら種類ピッカーは閉じる
+            hideLineTypePicker();
+            clearBrowserSelection();
             clearLongPressTimer();
             contextMenuOpenedByLongPress = false;
 
             if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+            // 長押し選択・コールアウト等のブラウザ標準動作を起こさない
+            // （アプリ側の長押しメニューは下のタイマーで従来どおり開く）
+            if (document.activeElement && isTextEntryTarget(document.activeElement)) {
+                document.activeElement.blur();
+            }
+            e.preventDefault();
             if (isPlaying) stopPlayback();
 
             const rect = canvas.getBoundingClientRect();
@@ -3247,12 +3570,18 @@
                     return acc + Math.hypot(pt.x - pointerState.drawPoints[i - 1].x, pt.y - pointerState.drawPoints[i - 1].y);
                 }, 0);
 
+                let drawnLine = null;
                 if (dist >= 0.35 || totalPathLen >= 0.5) {
                     pushUndoState();
-                    const finalPts = activeTool === 'pass'
-                        ? [{ ...pointerState.drawStart, corner: false },
-                           { ...pointerState.drawCurrent, corner: false }]
-                        : extractLinePointsFromFreehand(pointerState.drawPoints);
+                    // PASSで描いてもポイント列は保持する（表示は直線のまま）。
+                    // 描いた後でMOVE等へ変えた時に、曲線・角がそのまま戻る。
+                    const extractedPts = extractLinePointsFromFreehand(pointerState.drawPoints);
+                    const finalPts = extractedPts.length >= 2 ? extractedPts : [
+                        { ...pointerState.drawStart, corner: false },
+                        { ...pointerState.drawCurrent, corner: false }
+                    ];
+                    finalPts[0] = { ...pointerState.drawStart, corner: false };
+                    finalPts[finalPts.length - 1] = { ...pointerState.drawCurrent, corner: false };
 
                     const newLine = {
                         id: 'line_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
@@ -3270,8 +3599,11 @@
                     frame.lines.push(newLine);
                     selectedItem = { kind: 'line', id: newLine.id };
                     selectedPoint = null;
+                    drawnLine = newLine;
                 }
                 renderAll();
+                // 描き終えた直後に、終点の近くで種類を選べるようにする
+                if (drawnLine) showLineTypePicker(drawnLine);
             } else if (pointerState.moved) {
                 renderAll();
             }
@@ -3359,6 +3691,7 @@
                 return;
             }
             isPlaying = true;
+            hideLineTypePicker();
             selectedItem = null;
             selectedPoint = null;
             updatePointEditBar();
