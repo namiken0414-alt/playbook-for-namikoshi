@@ -845,7 +845,7 @@
             const homeLogo = document.getElementById('home-logo');
             if (homeLogo) homeLogo.src = DEVIL_LOGO_DATA_URI;
 
-            frames = [createDefaultInitialFrame()];
+            frames = [createEmptyFrame()];
             currentFrameIndex = 0;
             updateHomeUI();
 
@@ -1116,26 +1116,12 @@
             }, 1800);
         }
 
-        // 新規プレーは選手・ボール・ライン・マークの無い、まっさらなコートから始める
+        // 初期表示も新規プレーも、選手・ボール・ライン・マークの無い
+        // まっさらなコートから始める（配置はパレット／プリセットで明示的に行う）
         function createEmptyFrame() {
             return {
                 id: 'frame_' + Date.now(),
                 entities: [],
-                lines: [],
-                marks: []
-            };
-        }
-
-        function createDefaultInitialFrame() {
-            return {
-                id: 'frame_' + Date.now(),
-                entities: [
-                    { id: 'off_1', role: 'offense', label: '1', x: 7.5, y: 8.6, hasBall: true },
-                    { id: 'off_2', role: 'offense', label: '2', x: 2.3, y: 6.4, hasBall: false },
-                    { id: 'off_3', role: 'offense', label: '3', x: 12.7, y: 6.4, hasBall: false },
-                    { id: 'off_4', role: 'offense', label: '4', x: 1.5, y: 2.2, hasBall: false },
-                    { id: 'off_5', role: 'offense', label: '5', x: 13.5, y: 2.2, hasBall: false }
-                ],
                 lines: [],
                 marks: []
             };
@@ -1314,7 +1300,7 @@
         // ホーム画面（トップ）と作戦盤の行き来
         // ==========================================
         // 作戦盤に続きがあるか（ホームの「作戦盤を開く」の表示用）。
-        // 空のコート（新規プレー直後）と初期配置のままなら「続き」は無い。
+        // 空のコート（初期表示・新規プレー直後）なら「続き」は無い。
         function hasWorkInProgress() {
             if (editingPlaybookId) return true;
             const nameEl = document.getElementById('play-name');
@@ -1322,13 +1308,7 @@
             if (!Array.isArray(frames) || frames.length !== 1) return true;
             const frame = frames[0];
             if ((frame.lines && frame.lines.length > 0) || frameMarks(frame).length > 0) return true;
-            if (!Array.isArray(frame.entities) || frame.entities.length === 0) return false;
-            const defaults = createDefaultInitialFrame().entities;
-            if (!Array.isArray(frame.entities) || frame.entities.length !== defaults.length) return true;
-            return frame.entities.some(ent => {
-                const def = defaults.find(d => d.id === ent.id);
-                return !def || def.x !== ent.x || def.y !== ent.y || !!def.hasBall !== !!ent.hasBall;
-            });
+            return Array.isArray(frame.entities) && frame.entities.length > 0;
         }
 
         function updateHomeUI() {
