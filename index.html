@@ -248,6 +248,16 @@
         .settings-btn{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border-radius:12px;background:#1e293b;border:1px solid #334155;color:#f1f5f9;font-size:12px;font-weight:700;text-align:left}
         .settings-btn + .settings-btn{margin-top:6px}
         @media (hover:hover){.settings-btn:hover{background:#334155}}
+        /* ライン選択時のポイント編集バー（○=滑らかな点、◆=角の点） */
+        #point-edit-bar{position:absolute;left:50%;bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 16px);padding:7px 8px;border-radius:16px;background:rgba(15,23,42,.94);border:1px solid #475569;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+        #point-edit-bar.hidden{display:none}
+        #point-edit-label{font-size:11px;font-weight:800;color:#f1f5f9;padding:0 4px;white-space:nowrap}
+        .point-edit-btn{min-height:38px;padding:7px 11px;border-radius:11px;background:#1e293b;border:1px solid #475569;color:#f1f5f9;font-size:11.5px;font-weight:800;white-space:nowrap}
+        .point-edit-btn:active{transform:scale(.96)}
+        .point-edit-btn:disabled{opacity:.38;cursor:not-allowed;transform:none}
+        #btn-point-toggle{background:#ee8323;border-color:#ee8323;color:#fff}
+        #btn-point-delete{color:#fda4af}
+        @media (hover:hover){.point-edit-btn:not(:disabled):hover{background:#334155}#btn-point-toggle:not(:disabled):hover{background:#f58d33}}
         .saved-item-main{flex:1;min-width:0}
         .saved-item-name{font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .saved-item-meta{font-size:9.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
@@ -502,7 +512,9 @@
                             <span class="truncate">DHO</span>
                         </button>
                     </div>
-
+                    <p class="text-[10px] text-slate-400 leading-relaxed mt-2 px-1">
+                        線は始点・中間点・終点のポイントで形が決まります。線を選択するとポイントが表示され、○は滑らかな点、◆は鋭く折れる角の点です。選択ツールで選択中の線をタップするとポイントを追加でき、点をダブルタップすると角／丸を切り替えられます。
+                    </p>
                 </div>
 
                 <!-- 2. プレイヤー & ボール配置パレット -->
@@ -597,6 +609,21 @@
                     </svg>
                     <span>削除</span>
                 </button>
+                <button id="ctx-point-add" onclick="contextMenuAction('point-add')"
+                    class="hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-slate-100 hover:bg-slate-800 transition-colors">
+                    <span class="w-4 h-4 flex items-center justify-center text-[#eeb941] font-black" aria-hidden="true">＋</span>
+                    <span>ここにポイントを追加</span>
+                </button>
+                <button id="ctx-point-toggle" onclick="contextMenuAction('point-toggle')"
+                    class="hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-slate-100 hover:bg-slate-800 transition-colors">
+                    <span class="w-4 h-4 flex items-center justify-center text-[#ee8323]" aria-hidden="true">◆</span>
+                    <span id="ctx-point-toggle-label">角の点にする</span>
+                </button>
+                <button id="ctx-point-delete" onclick="contextMenuAction('point-delete')"
+                    class="hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-[#d13936] hover:bg-[#d13936]/15 transition-colors">
+                    <span class="w-4 h-4 flex items-center justify-center font-black" aria-hidden="true">×</span>
+                    <span>このポイントを削除</span>
+                </button>
                 <div id="ctx-divider" class="border-t border-slate-800 my-1"></div>
                 <button id="ctx-undo" onclick="contextMenuAction('undo')"
                     class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold text-slate-200 hover:bg-slate-800 transition-colors">
@@ -605,6 +632,14 @@
                     </svg>
                     <span>やり直し (Undo)</span>
                 </button>
+            </div>
+
+            <!-- ライン選択時のポイント編集バー -->
+            <div id="point-edit-bar" class="hidden" role="toolbar" aria-label="ラインのポイント編集">
+                <span id="point-edit-label">ライン選択中</span>
+                <button type="button" id="btn-point-add" class="point-edit-btn" onclick="addPointToSelectedLine()">＋ ポイント追加</button>
+                <button type="button" id="btn-point-toggle" class="point-edit-btn" onclick="toggleSelectedPointCorner()" disabled>角にする</button>
+                <button type="button" id="btn-point-delete" class="point-edit-btn" onclick="deleteSelectedPoint()" disabled>ポイント削除</button>
             </div>
 
             <!-- ステータス／操作ヒントバッジ -->
@@ -781,6 +816,11 @@
         let currentFrameIndex = 0;
         let undoStack = [];
         let selectedItem = null; // { kind: 'entity' | 'line' | 'mark', id: string }
+        // 選択中ラインの中で選んでいる中間ポイント { lineId, index }。
+        // ライン選択が変わると lineId 不一致で自動的に無効になる。
+        let selectedPoint = null;
+        let lastPointTap = null; // { lineId, index, time } ダブルタップ判定用
+        let contextMenuState = null; // { lineId, pointIndex, clientX, clientY }
 
         let isPlaying = false;
         let playSpeed = 1.0;
@@ -804,7 +844,9 @@
             drawCurrent: null,
             drawPoints: [],
             undoPushed: false,
-            placedMark: false
+            placedMark: false,
+            targetPointIndex: null,
+            insertCandidate: null // { lineId, clientX, clientY } 選択中ラインへのタップ追加候補
         };
 
         // ==========================================
@@ -879,6 +921,109 @@
             return frame.marks;
         }
 
+
+        // ==========================================
+        // ラインのポイント列モデル
+        // 各ラインは points = [{ x, y, corner }] の並びで保持する。
+        // 始点と終点だけなら直線、中間点があればその点を実際に通る曲線になる。
+        // 中間点の corner=true は「角の点」（そこで鋭く折れる）、
+        // corner=false は「丸い点」（滑らかに曲がる）。
+        // start / end は旧形式・他処理との互換用に points の両端と同期させる。
+        // ==========================================
+        function isFinitePoint(pt) {
+            return !!pt && isFinite(pt.x) && isFinite(pt.y);
+        }
+
+        // 中間点での進行方向の変化（度）。0=まっすぐ、90=直角に折れる
+        function pointTurnAngleDeg(prev, pt, next) {
+            const ax = pt.x - prev.x, ay = pt.y - prev.y;
+            const bx = next.x - pt.x, by = next.y - pt.y;
+            const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+            if (la < 1e-9 || lb < 1e-9) return 0;
+            const cos = clamp((ax * bx + ay * by) / (la * lb), -1, 1);
+            return Math.acos(cos) * 180 / Math.PI;
+        }
+
+        // 旧形式（start/cp/end、corner無しのpoints、points無し）も含め、
+        // ラインをポイント列へ変換する。変換できないラインは null。
+        // corner が明示されている点はそのまま尊重し、無い中間点だけ
+        // 従来の見た目（方向転換50度超は角）を保つよう推定する。
+        function normalizeLinePoints(line) {
+            if (!line || typeof line !== 'object') return null;
+            let raw = null;
+            if (line.type === 'pass') {
+                // PASSは従来通り始点→終点の直線（中間点は持たない）
+                const first = isFinitePoint(line.start) ? line.start
+                    : (Array.isArray(line.points) ? line.points[0] : null);
+                const last = isFinitePoint(line.end) ? line.end
+                    : (Array.isArray(line.points) ? line.points[line.points.length - 1] : null);
+                raw = [first, last];
+            } else if (Array.isArray(line.points) && line.points.filter(isFinitePoint).length >= 2) {
+                raw = line.points;
+            } else if (isFinitePoint(line.start) && isFinitePoint(line.cp) && isFinitePoint(line.end)) {
+                raw = [line.start, line.cp, line.end];
+            } else if (isFinitePoint(line.start) && isFinitePoint(line.end)) {
+                raw = [line.start, line.end];
+            } else {
+                return null;
+            }
+
+            const pts = [];
+            raw.forEach(pt => {
+                if (!isFinitePoint(pt)) return;
+                const clean = { x: Number(pt.x), y: Number(pt.y) };
+                if (typeof pt.corner === 'boolean') clean.corner = pt.corner;
+                const prev = pts[pts.length - 1];
+                if (prev && Math.hypot(clean.x - prev.x, clean.y - prev.y) < 1e-6) {
+                    // 重なった点は1つにまとめ、角指定は残す
+                    if (clean.corner) prev.corner = true;
+                    return;
+                }
+                pts.push(clean);
+            });
+            if (pts.length < 2) return null;
+
+            pts.forEach((pt, i) => {
+                if (i === 0 || i === pts.length - 1) {
+                    pt.corner = false;
+                } else if (typeof pt.corner !== 'boolean') {
+                    pt.corner = pointTurnAngleDeg(pts[i - 1], pt, pts[i + 1]) > 50;
+                }
+            });
+            return pts;
+        }
+
+        // ラインをポイント列形式に整えて返す（整えられない場合は null）。
+        // 冪等: 明示された corner は何度通しても変わらない。
+        function normalizeLine(line) {
+            const pts = normalizeLinePoints(line);
+            if (!pts) return null;
+            line.points = pts;
+            syncLineEndpoints(line);
+            delete line.cp;
+            if (!line.id) line.id = 'line_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+            if (!['cut', 'dribble', 'pass', 'screen'].includes(line.type)) line.type = 'cut';
+            return line;
+        }
+
+        function syncLineEndpoints(line) {
+            if (!line || !Array.isArray(line.points) || line.points.length < 2) return;
+            const first = line.points[0];
+            const last = line.points[line.points.length - 1];
+            line.start = { x: first.x, y: first.y };
+            line.end = { x: last.x, y: last.y };
+        }
+
+        // ラインのポイント列を保証して返す（旧形式ならその場で変換する）
+        function ensureLinePoints(line) {
+            if (!line) return [];
+            if (!Array.isArray(line.points) || line.points.length < 2
+                || line.points.some(pt => typeof pt.corner !== 'boolean')) {
+                normalizeLine(line);
+            }
+            return Array.isArray(line.points) ? line.points : [];
+        }
+
         // 読み込んだフレームを現行形式に整える。旧形式のDHO線（波線）は
         // 終点位置のDHOマークへ変換し、波線・ラベルは残さない。
         function normalizeFrame(frame) {
@@ -908,6 +1053,10 @@
                     }
                 });
             }
+            // 全ラインをポイント列形式へ変換する（旧保存データ・JSON・同期データ互換）
+            frame.lines = frame.lines
+                .map(l => (l && typeof l === 'object') ? normalizeLine(l) : null)
+                .filter(Boolean);
             return frame;
         }
 
@@ -1297,6 +1446,7 @@
                 frame.marks = frameMarks(frame).filter(m => m.id !== selectedItem.id);
             }
             selectedItem = null;
+            selectedPoint = null;
             renderAll();
             showToast('選択要素を削除しました');
         }
@@ -1306,7 +1456,10 @@
             if (frame.lines.length === 0) return;
             pushUndoState();
             frame.lines = [];
-            if (selectedItem && selectedItem.kind === 'line') selectedItem = null;
+            if (selectedItem && selectedItem.kind === 'line') {
+                selectedItem = null;
+                selectedPoint = null;
+            }
             renderAll();
             showToast('ラインをすべて消去しました');
         }
@@ -1332,7 +1485,9 @@
             if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
             if ((e.key === 'Delete' || e.key === 'Backspace') && selectedItem) {
                 e.preventDefault();
-                deleteSelectedItem();
+                // 中間ポイント選択中はライン全体ではなくそのポイントを消す
+                if (getValidSelectedPoint()) deleteSelectedPoint();
+                else deleteSelectedItem();
             } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
                 e.preventDefault();
                 undoLastAction();
@@ -1672,81 +1827,101 @@
         // ==========================================
         // 8. 戦術ライン＆プレイヤー・ボール描画
         // ==========================================
-        function sampleCatmullRomChain(ctrlPts, stepsPerSeg = 14) {
-            if (!ctrlPts || ctrlPts.length === 0) return [];
-            if (ctrlPts.length === 1) return [{ ...ctrlPts[0] }];
-            if (ctrlPts.length === 2) {
+        // ポイント列から曲線をサンプリングする。
+        // 求心（centripetal）Catmull-Rom: 全ポイントを実際に通り、点の間隔が
+        // 不均一でも膨らみ・ループが出にくい。ポイントを線の上に足しても
+        // 形が大きく跳ねないのはこのため。
+        // 戻り値は { x, y, seg }（seg = 何番目のポイント区間か。ポイント追加位置の特定用）
+        function samplePointChainDetailed(chainPts, stepsPerSeg = 14, segOffset = 0) {
+            if (!chainPts || chainPts.length === 0) return [];
+            if (chainPts.length === 1) {
+                return [{ x: chainPts[0].x, y: chainPts[0].y, seg: segOffset }];
+            }
+            if (chainPts.length === 2) {
                 const res = [];
                 for (let i = 0; i <= stepsPerSeg; i++) {
                     const t = i / stepsPerSeg;
                     res.push({
-                        x: ctrlPts[0].x + (ctrlPts[1].x - ctrlPts[0].x) * t,
-                        y: ctrlPts[0].y + (ctrlPts[1].y - ctrlPts[0].y) * t
+                        x: chainPts[0].x + (chainPts[1].x - chainPts[0].x) * t,
+                        y: chainPts[0].y + (chainPts[1].y - chainPts[0].y) * t,
+                        seg: segOffset
                     });
                 }
                 return res;
             }
 
-            const res = [];
-            const n = ctrlPts.length;
-            for (let i = 0; i < n - 1; i++) {
-                const p0 = ctrlPts[Math.max(0, i - 1)];
-                const p1 = ctrlPts[i];
-                const p2 = ctrlPts[i + 1];
-                const p3 = ctrlPts[Math.min(n - 1, i + 2)];
+            const n = chainPts.length;
+            // 両端は反射した仮想点で補い、端点の接線を隣の点への方向に合わせる。
+            // 角の点で分割した区間の端でもこれにより、入る方向・出る方向が
+            // それぞれ隣のポイントへの直線方向になり、角が正確に折れる。
+            const ext = [
+                { x: 2 * chainPts[0].x - chainPts[1].x, y: 2 * chainPts[0].y - chainPts[1].y },
+                ...chainPts,
+                { x: 2 * chainPts[n - 1].x - chainPts[n - 2].x, y: 2 * chainPts[n - 1].y - chainPts[n - 2].y }
+            ];
+            // 求心パラメータ（区間長 = 距離の平方根）と各点の接線
+            const knots = [0];
+            for (let i = 1; i < ext.length; i++) {
+                const d = Math.hypot(ext[i].x - ext[i - 1].x, ext[i].y - ext[i - 1].y);
+                knots.push(knots[i - 1] + Math.max(Math.sqrt(d), 1e-6));
+            }
+            const tangents = ext.map((pt, i) => {
+                if (i === 0 || i === ext.length - 1) return { x: 0, y: 0 };
+                const span = knots[i + 1] - knots[i - 1];
+                return {
+                    x: (ext[i + 1].x - ext[i - 1].x) / span,
+                    y: (ext[i + 1].y - ext[i - 1].y) / span
+                };
+            });
 
-                const steps = (i === n - 2) ? stepsPerSeg : stepsPerSeg;
-                const endJ = (i === n - 2) ? steps : steps - 1;
+            const res = [];
+            for (let i = 0; i < n - 1; i++) {
+                const p1 = ext[i + 1], p2 = ext[i + 2];
+                const m1 = tangents[i + 1], m2 = tangents[i + 2];
+                const dt = knots[i + 2] - knots[i + 1];
+                const endJ = (i === n - 2) ? stepsPerSeg : stepsPerSeg - 1;
                 for (let j = 0; j <= endJ; j++) {
-                    const t = j / steps;
-                    const t2 = t * t;
-                    const t3 = t2 * t;
-                    const x = 0.5 * (
-                        (2 * p1.x) +
-                        (-p0.x + p2.x) * t +
-                        (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
-                        (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3
-                    );
-                    const y = 0.5 * (
-                        (2 * p1.y) +
-                        (-p0.y + p2.y) * t +
-                        (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
-                        (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3
-                    );
-                    res.push({ x, y });
+                    const t = j / stepsPerSeg;
+                    const t2 = t * t, t3 = t2 * t;
+                    const h00 = 2 * t3 - 3 * t2 + 1;
+                    const h10 = t3 - 2 * t2 + t;
+                    const h01 = -2 * t3 + 3 * t2;
+                    const h11 = t3 - t2;
+                    res.push({
+                        x: h00 * p1.x + h10 * dt * m1.x + h01 * p2.x + h11 * dt * m2.x,
+                        y: h00 * p1.y + h10 * dt * m1.y + h01 * p2.y + h11 * dt * m2.y,
+                        seg: segOffset + i
+                    });
                 }
             }
             return res;
         }
 
-        // 方向転換が50度を超える制御点は「角」として扱い、スプラインで丸めない。
-        // 角で制御点列を分割し、各区間を独立にサンプリングして角の点でつなぐため、
-        // Vカットのような鋭角の折れが描画でもアニメーション経路でもそのまま残る。
-        // 角の無い緩やかな曲線（カール等）は従来通りの滑らかなスプラインになる。
-        function sampleCatmullRomSpline(ctrlPts, stepsPerSeg = 14) {
-            if (!ctrlPts || ctrlPts.length < 3) {
-                return sampleCatmullRomChain(ctrlPts, stepsPerSeg);
+        // corner=true の中間点で区間を分割し、各区間を独立にサンプリングして
+        // 角の点でつなぐ。角では丸めず鋭く折れ、丸い点では滑らかにつながる。
+        // corner 指定が一切無い旧データが直接来た場合だけ、従来通り
+        // 方向転換50度超を角として推定する（通常は normalizeLine で明示化済み）。
+        function sampleLinePointsDetailed(pts, stepsPerSeg = 14) {
+            if (!pts || pts.length < 3) {
+                return samplePointChainDetailed(pts || [], stepsPerSeg, 0);
             }
-            const cornerCos = Math.cos(50 * Math.PI / 180);
+            const hasExplicit = pts.some(pt => typeof pt.corner === 'boolean');
             const corners = [];
-            for (let i = 1; i < ctrlPts.length - 1; i++) {
-                const ax = ctrlPts[i].x - ctrlPts[i - 1].x;
-                const ay = ctrlPts[i].y - ctrlPts[i - 1].y;
-                const bx = ctrlPts[i + 1].x - ctrlPts[i].x;
-                const by = ctrlPts[i + 1].y - ctrlPts[i].y;
-                const la = Math.hypot(ax, ay);
-                const lb = Math.hypot(bx, by);
-                if (la < 1e-6 || lb < 1e-6) continue;
-                if ((ax * bx + ay * by) / (la * lb) < cornerCos) corners.push(i);
+            for (let i = 1; i < pts.length - 1; i++) {
+                if (hasExplicit) {
+                    if (pts[i].corner === true) corners.push(i);
+                } else if (pointTurnAngleDeg(pts[i - 1], pts[i], pts[i + 1]) > 50) {
+                    corners.push(i);
+                }
             }
             if (corners.length === 0) {
-                return sampleCatmullRomChain(ctrlPts, stepsPerSeg);
+                return samplePointChainDetailed(pts, stepsPerSeg, 0);
             }
             const res = [];
             let start = 0;
-            corners.concat(ctrlPts.length - 1).forEach(end => {
-                const pts = sampleCatmullRomChain(ctrlPts.slice(start, end + 1), stepsPerSeg);
-                pts.forEach((pt, idx) => {
+            corners.concat(pts.length - 1).forEach(end => {
+                const chain = samplePointChainDetailed(pts.slice(start, end + 1), stepsPerSeg, start);
+                chain.forEach((pt, idx) => {
                     if (res.length === 0 || idx > 0) res.push(pt);
                 });
                 start = end;
@@ -1754,17 +1929,16 @@
             return res;
         }
 
+        function sampleCatmullRomSpline(pts, stepsPerSeg = 14) {
+            return sampleLinePointsDetailed(pts, stepsPerSeg)
+                .map(pt => ({ x: pt.x, y: pt.y }));
+        }
+
+        // ラインのポイント列（コピー）を返す。旧形式は変換してから返す。
         function getLineControlPointsMeters(line) {
-            if (line.type === 'pass') {
-                return [{ ...line.start }, { ...line.end }];
-            }
-            if (Array.isArray(line.points) && line.points.length >= 2) {
-                return line.points;
-            }
-            if (line.cp) {
-                return [{ ...line.start }, { ...line.cp }, { ...line.end }];
-            }
-            return [{ ...line.start }, { ...line.end }];
+            if (!line) return [];
+            const pts = normalizeLinePoints(line);
+            return pts ? pts.map(pt => ({ ...pt })) : [];
         }
 
         function drawArrowHead(targetCtx, tip, angle, size) {
@@ -1857,9 +2031,12 @@
             targetCtx.restore();
         }
 
-        function drawTacticalLine(targetCtx, line, toPx, scale, isSelected, isThumb = false) {
+        // showPoints: 描画中プレビューでもポイントを見せる（通常表示・サムネイル・
+        // PDF出力では isSelected=false / isThumb=true のためポイントは出ない）
+        function drawTacticalLine(targetCtx, line, toPx, scale, isSelected, isThumb = false, showPoints = false) {
             const ctrlMeters = getLineControlPointsMeters(line);
-            const ctrlPx = ctrlMeters.map(pt => toPx(pt.x, pt.y));
+            if (ctrlMeters.length < 2) return;
+            const ctrlPx = ctrlMeters.map(pt => ({ ...toPx(pt.x, pt.y), corner: pt.corner === true }));
             const p0 = ctrlPx[0];
             const pLast = ctrlPx[ctrlPx.length - 1];
 
@@ -1894,14 +2071,26 @@
                 drawArrowHead(targetCtx, pLast, ang, isThumb ? 5 : 13);
             } else if (line.type === 'dribble' || line.type === 'dho') {
                 const pts = sampleCatmullRomSpline(ctrlPx, isThumb ? 8 : 16);
+                // 角の点では波を消し、波線が角を正確に通るようにする
+                const cumArr = [0];
+                for (let i = 1; i < pts.length; i++) {
+                    cumArr.push(cumArr[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+                }
+                const cornerCums = ctrlPx
+                    .filter(pt => pt.corner)
+                    .map(cp => {
+                        let best = 0, bestD = Infinity;
+                        pts.forEach((pt, i) => {
+                            const d = Math.hypot(pt.x - cp.x, pt.y - cp.y);
+                            if (d < bestD) { bestD = d; best = cumArr[i]; }
+                        });
+                        return best;
+                    });
                 targetCtx.beginPath();
-                let cumDist = 0;
                 const amp = isThumb ? 2.0 : 4.6;
                 const freq = isThumb ? 0.45 : 0.24;
                 for (let i = 0; i < pts.length; i++) {
-                    if (i > 0) {
-                        cumDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-                    }
+                    const cumDist = cumArr[i];
                     const prev = pts[Math.max(0, i - 1)];
                     const next = pts[Math.min(pts.length - 1, i + 1)];
                     const tx = next.x - prev.x;
@@ -1909,8 +2098,11 @@
                     const len = Math.hypot(tx, ty) || 1;
                     const nx = -ty / len;
                     const ny = tx / len;
-                    const fade = Math.min(1, i / 4, (pts.length - 1 - i) / 4);
-                    const offset = Math.sin(cumDist * freq) * amp * fade;
+                    let fade = Math.min(1, i / 4, (pts.length - 1 - i) / 4);
+                    cornerCums.forEach(cc => {
+                        fade = Math.min(fade, Math.abs(cumDist - cc) / (isThumb ? 6 : 16));
+                    });
+                    const offset = Math.sin(cumDist * freq) * amp * clamp(fade, 0, 1);
                     const wx = pts[i].x + nx * offset;
                     const wy = pts[i].y + ny * offset;
                     if (i === 0) targetCtx.moveTo(wx, wy);
@@ -1922,7 +2114,7 @@
                 const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
                 drawArrowHead(targetCtx, last, ang, isThumb ? 5 : 13);
             } else {
-                // cut または screen（フリーハンド由来の滑らかスプライン曲線）
+                // cut または screen（ポイント列を通る曲線／角で折れる線）
                 const pts = sampleCatmullRomSpline(ctrlPx, isThumb ? 8 : 16);
                 targetCtx.beginPath();
                 pts.forEach((pt, idx) => {
@@ -1943,11 +2135,13 @@
                 }
             }
 
-            // 選択時ハンドル描画（始点・終点・中間制御点）
-            if (isSelected && !isThumb) {
+            // ポイント表示（選択時と描画中プレビューのみ）。
+            // 始点・終点=白丸、丸い中間点=山吹の○、角の中間点=オレンジの◆。
+            if ((isSelected || showPoints) && !isThumb) {
                 targetCtx.shadowBlur = 0;
-                if (line.type !== 'pass' && ctrlPx.length > 2) {
-                    targetCtx.strokeStyle = 'rgba(238, 185, 65, 0.55)';
+                if (line.type !== 'pass' && ctrlPx.length > 2 && isSelected) {
+                    // ポイント同士を結ぶ薄いガイド（曲線との関係が見えるように）
+                    targetCtx.strokeStyle = 'rgba(238, 185, 65, 0.45)';
                     targetCtx.lineWidth = 1.3;
                     targetCtx.setLineDash([4, 4]);
                     targetCtx.beginPath();
@@ -1957,27 +2151,40 @@
                     });
                     targetCtx.stroke();
                     targetCtx.setLineDash([]);
+                }
 
-                    for (let i = 1; i < ctrlPx.length - 1; i++) {
-                        const cp = ctrlPx[i];
-                        targetCtx.fillStyle = '#eeb941';
-                        targetCtx.strokeStyle = '#0f172a';
-                        targetCtx.lineWidth = 2;
+                ctrlPx.forEach((pt, i) => {
+                    const isEndpoint = (i === 0 || i === ctrlPx.length - 1);
+                    const isChosen = isSelected && selectedPoint
+                        && selectedPoint.lineId === line.id && selectedPoint.index === i;
+                    if (isChosen) {
                         targetCtx.beginPath();
-                        targetCtx.arc(cp.x, cp.y, 6.5, 0, Math.PI * 2);
+                        targetCtx.arc(pt.x, pt.y, 14, 0, Math.PI * 2);
+                        targetCtx.strokeStyle = '#ee8323';
+                        targetCtx.lineWidth = 2.5;
+                        targetCtx.stroke();
+                    }
+                    targetCtx.lineWidth = 2.2;
+                    targetCtx.strokeStyle = '#0f172a';
+                    if (!isEndpoint && pt.corner) {
+                        // 角の点: 菱形（◆）で滑らかな点と一目で区別する
+                        const r = 9;
+                        targetCtx.fillStyle = '#ee8323';
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(pt.x, pt.y - r);
+                        targetCtx.lineTo(pt.x + r, pt.y);
+                        targetCtx.lineTo(pt.x, pt.y + r);
+                        targetCtx.lineTo(pt.x - r, pt.y);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                        targetCtx.stroke();
+                    } else {
+                        targetCtx.fillStyle = isEndpoint ? '#ffffff' : '#eeb941';
+                        targetCtx.beginPath();
+                        targetCtx.arc(pt.x, pt.y, isEndpoint ? 7 : 8.5, 0, Math.PI * 2);
                         targetCtx.fill();
                         targetCtx.stroke();
                     }
-                }
-
-                [p0, pLast].forEach(pt => {
-                    targetCtx.fillStyle = '#ffffff';
-                    targetCtx.strokeStyle = '#0f172a';
-                    targetCtx.lineWidth = 2;
-                    targetCtx.beginPath();
-                    targetCtx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
-                    targetCtx.fill();
-                    targetCtx.stroke();
                 });
             }
 
@@ -2094,7 +2301,7 @@
             if (pointerState.active && pointerState.mode === 'draw-line' && pointerState.drawStart && pointerState.drawCurrent) {
                 const previewPts = activeTool === 'pass'
                     ? [{ ...pointerState.drawStart }, { ...pointerState.drawCurrent }]
-                    : smoothFreehandControlPoints(pointerState.drawPoints);
+                    : extractLinePointsFromFreehand(pointerState.drawPoints);
 
                 drawTacticalLine(ctx, {
                     type: activeTool,
@@ -2102,7 +2309,7 @@
                     start: pointerState.drawStart,
                     points: previewPts,
                     end: pointerState.drawCurrent
-                }, tf.toPx, tf.scale, false, false);
+                }, tf.toPx, tf.scale, false, false, activeTool !== 'pass');
             }
 
             // DHOマーク描画（ラインの上、選手番号の下）
@@ -2195,140 +2402,335 @@
             renderMainCanvas();
             renderTimeline();
             updateActionButtonsUI();
+            updatePointEditBar();
         }
 
-        function smoothFreehandControlPoints(rawPoints) {
-            if (!rawPoints || rawPoints.length <= 2) {
-                return rawPoints ? rawPoints.map(p => ({ ...p })) : [];
+        // フリーハンド描画をポイント列へ変換する。
+        // 直線は始点・終点の2点、緩やかな弧は中間点1つ、S字は中間点2つ程度に
+        // 収め、鋭い方向転換だけを corner=true の「角の点」として拾う。
+        function extractLinePointsFromFreehand(rawPoints) {
+            if (!rawPoints || rawPoints.length === 0) return [];
+            if (rawPoints.length <= 2) {
+                return rawPoints.map(pt => ({ x: pt.x, y: pt.y, corner: false }));
             }
 
-            // 1. 移動平均フィルタで手ブレを滑らかにする
+            // 1. 移動平均で手ブレをならす（始点・終点はそのまま）
             const smoothed = rawPoints.map((pt, idx) => {
                 if (idx === 0 || idx === rawPoints.length - 1) return { ...pt };
-                const prev = rawPoints[Math.max(0, idx - 1)];
-                const next = rawPoints[Math.min(rawPoints.length - 1, idx + 1)];
+                const prev = rawPoints[idx - 1];
+                const next = rawPoints[idx + 1];
                 return {
                     x: prev.x * 0.25 + pt.x * 0.5 + next.x * 0.25,
                     y: prev.y * 0.25 + pt.y * 0.5 + next.y * 0.25
                 };
             });
 
-            // 2. 累積距離を計算し、等間隔に制御点をサンプリング（S字や回り込みも忠実に保持）
             const cumDist = [0];
             for (let i = 1; i < smoothed.length; i++) {
-                const d = Math.hypot(smoothed[i].x - smoothed[i - 1].x, smoothed[i].y - smoothed[i - 1].y);
-                cumDist.push(cumDist[i - 1] + d);
+                cumDist.push(cumDist[i - 1]
+                    + Math.hypot(smoothed[i].x - smoothed[i - 1].x, smoothed[i].y - smoothed[i - 1].y));
             }
             const totalLen = cumDist[cumDist.length - 1];
-            if (totalLen < 0.35) {
-                return [{ ...smoothed[0] }, { ...smoothed[smoothed.length - 1] }];
-            }
+            const first = { x: rawPoints[0].x, y: rawPoints[0].y, corner: false };
+            const lastPt = rawPoints[rawPoints.length - 1];
+            const last = { x: lastPt.x, y: lastPt.y, corner: false };
+            if (totalLen < 0.35) return [first, last];
 
-            // 3. ペン先の鋭角な折れ（角）を検出する。角の前後0.35m進んだ区間の
-            //    進行方向の変化が50度を超えたら、その頂点を制御点として必ず残す。
-            //    前後の距離条件で手ブレの誤検出を避け、緩やかな弧は角にしない。
-            //    プレビューもこの関数を通るため、角ができた時点で鋭角に見える。
-            const cornerWindowM = 0.35;
-            const cornerCos = Math.cos(50 * Math.PI / 180);
-            const cornerCandidates = [];
-            let prevIdx = 0;
-            let nextIdx = 0;
-            for (let i = 1; i < smoothed.length - 1; i++) {
-                if (cumDist[i] < cornerWindowM || totalLen - cumDist[i] < cornerWindowM) continue;
-                while (prevIdx < i - 1 && cumDist[prevIdx + 1] <= cumDist[i] - cornerWindowM) prevIdx++;
-                if (nextIdx < i + 1) nextIdx = i + 1;
-                while (nextIdx < smoothed.length - 1 && cumDist[nextIdx] < cumDist[i] + cornerWindowM) nextIdx++;
-                const ax = smoothed[i].x - smoothed[prevIdx].x;
-                const ay = smoothed[i].y - smoothed[prevIdx].y;
-                const bx = smoothed[nextIdx].x - smoothed[i].x;
-                const by = smoothed[nextIdx].y - smoothed[i].y;
-                const la = Math.hypot(ax, ay);
-                const lb = Math.hypot(bx, by);
-                if (la < 1e-6 || lb < 1e-6) continue;
-                const cos = clamp((ax * bx + ay * by) / (la * lb), -1, 1);
-                if (cos < cornerCos) {
-                    cornerCandidates.push({ idx: i, arc: cumDist[i], angle: Math.acos(cos) });
-                }
-            }
-            // 同じ折れの近傍で候補が重なるため、角度の大きい順に0.7m以上離して採用する
-            const corners = [];
-            cornerCandidates.sort((a, b) => b.angle - a.angle).forEach(cand => {
-                if (corners.length >= 3) return;
-                if (corners.some(c => Math.abs(c.arc - cand.arc) < 0.7)) return;
-                corners.push(cand);
-            });
-
-            // 4. 等間隔サンプリング。弧長位置を付けて角と合成する。
-            //    間隔をやや細かくし、きついカールでも制御点の方向転換が
-            //    50度を超えて角と誤認されないようにする
-            const numSegments = clamp(Math.round(totalLen / 0.8), 2, 8);
-            const sampled = [{ pt: { ...smoothed[0] }, arc: 0 }];
-            let segIdx = 0;
-
-            for (let k = 1; k < numSegments; k++) {
-                const targetD = (totalLen * k) / numSegments;
-                while (segIdx < cumDist.length - 2 && cumDist[segIdx + 1] < targetD) {
-                    segIdx++;
-                }
-                const d0 = cumDist[segIdx];
-                const d1 = cumDist[segIdx + 1];
-                const ratio = d1 > d0 ? (targetD - d0) / (d1 - d0) : 0;
-                sampled.push({
-                    pt: {
-                        x: smoothed[segIdx].x + (smoothed[segIdx + 1].x - smoothed[segIdx].x) * ratio,
-                        y: smoothed[segIdx].y + (smoothed[segIdx + 1].y - smoothed[segIdx].y) * ratio
-                    },
-                    arc: targetD
-                });
-            }
-            sampled.push({ pt: { ...smoothed[smoothed.length - 1] }, arc: totalLen });
-
-            if (corners.length === 0) {
-                return sampled.map(s => s.pt);
-            }
-
-            // 角の頂点（生サンプルの点）を残し、前後0.45mにガード点を置くことで、
-            // 保存後のpointsでも方向転換50度超の「角」として認識されるようにする。
-            // 角に近すぎる等間隔サンプルは除き、折れが二重に潰れないようにする。
             const pointAtArc = (arc) => {
                 const target = clamp(arc, 0, totalLen);
                 let idx = 0;
                 while (idx < cumDist.length - 2 && cumDist[idx + 1] < target) idx++;
-                const d0 = cumDist[idx];
-                const d1 = cumDist[idx + 1];
+                const d0 = cumDist[idx], d1 = cumDist[idx + 1];
                 const ratio = d1 > d0 ? (target - d0) / (d1 - d0) : 0;
                 return {
                     x: smoothed[idx].x + (smoothed[idx + 1].x - smoothed[idx].x) * ratio,
                     y: smoothed[idx].y + (smoothed[idx + 1].y - smoothed[idx].y) * ratio
                 };
             };
-            const tagged = sampled.filter(s =>
-                s.arc === 0 || s.arc === totalLen ||
-                !corners.some(c => Math.abs(c.arc - s.arc) < 0.5)
-            );
-            corners.forEach(c => {
-                tagged.push({ pt: pointAtArc(c.arc - 0.45), arc: Math.max(0, c.arc - 0.45) });
-                tagged.push({ pt: { ...rawPoints[c.idx] }, arc: c.arc, isCorner: true });
-                tagged.push({ pt: pointAtArc(c.arc + 0.45), arc: Math.min(totalLen, c.arc + 0.45) });
+
+            // 2. 角の検出。前後0.35mの進行方向変化が50度を超え、かつ
+            //    前後0.15mでも変化の大半が起きている（＝急な折れ）場合だけ角にする。
+            //    緩やかな弧やきついカールは方向変化が距離に分散するので角にならず、
+            //    手ブレは0.35m区間の方向を変えられないので誤検出しない。
+            const cornerCandidates = [];
+            for (let i = 1; i < smoothed.length - 1; i++) {
+                const arc = cumDist[i];
+                if (arc < 0.35 || totalLen - arc < 0.35) continue;
+                const wide = pointTurnAngleDeg(pointAtArc(arc - 0.35), smoothed[i], pointAtArc(arc + 0.35));
+                if (wide <= 50) continue;
+                const narrow = pointTurnAngleDeg(pointAtArc(arc - 0.15), smoothed[i], pointAtArc(arc + 0.15));
+                if (narrow < 35 || narrow < wide * 0.55) continue;
+                cornerCandidates.push({ idx: i, arc, angle: wide });
+            }
+            // 同じ折れの近傍で候補が重なるため、角度の大きい順に0.7m以上離して採用
+            const corners = [];
+            cornerCandidates.sort((a, b) => b.angle - a.angle).forEach(cand => {
+                if (corners.length >= 3) return;
+                if (corners.some(c => Math.abs(c.arc - cand.arc) < 0.7)) return;
+                corners.push(cand);
             });
-            tagged.sort((a, b) => a.arc - b.arc);
-            const result = [];
-            tagged.forEach(item => {
-                const last = result[result.length - 1];
-                if (last && item.arc - last.arc < 0.15) {
-                    if (item.isCorner && !last.isCorner) result[result.length - 1] = item;
+            corners.sort((a, b) => a.arc - b.arc);
+
+            // 3. 角で区切った各区間を、弦からのずれが大きい所だけ中間点を置いて
+            //    簡略化する（Ramer-Douglas-Peucker）。ずれが小さい区間は直線になる。
+            const simplifyArcRange = (arcStart, arcEnd, tol) => {
+                const idxs = [];
+                for (let i = 0; i < smoothed.length; i++) {
+                    if (cumDist[i] >= arcStart - 1e-9 && cumDist[i] <= arcEnd + 1e-9) idxs.push(i);
+                }
+                if (idxs.length <= 2) return [];
+                const keep = new Set();
+                const stack = [[0, idxs.length - 1]];
+                while (stack.length > 0) {
+                    const [a, b] = stack.pop();
+                    if (b - a < 2) continue;
+                    const pa = smoothed[idxs[a]], pb = smoothed[idxs[b]];
+                    const dx = pb.x - pa.x, dy = pb.y - pa.y;
+                    const len = Math.hypot(dx, dy);
+                    let maxDist = 0, maxAt = -1;
+                    for (let k = a + 1; k < b; k++) {
+                        const pt = smoothed[idxs[k]];
+                        const d = len < 1e-9
+                            ? Math.hypot(pt.x - pa.x, pt.y - pa.y)
+                            : Math.abs(dy * pt.x - dx * pt.y + pb.x * pa.y - pb.y * pa.x) / len;
+                        if (d > maxDist) { maxDist = d; maxAt = k; }
+                    }
+                    if (maxAt >= 0 && maxDist > tol) {
+                        keep.add(maxAt);
+                        stack.push([a, maxAt], [maxAt, b]);
+                    }
+                }
+                return [...keep].sort((x, y) => x - y)
+                    .map(k => ({ x: smoothed[idxs[k]].x, y: smoothed[idxs[k]].y, corner: false }));
+            };
+
+            // 許容ずれは大きめに取る。単純な弧は中間点1つ、S字は2つで表すのが
+            // 基本で、細部は後からポイントを足して調整する前提。
+            let tol = clamp(totalLen * 0.075, 0.24, 0.6);
+            const buildPoints = (tolerance) => {
+                const pts = [first];
+                let arcStart = 0;
+                corners.forEach(c => {
+                    pts.push(...simplifyArcRange(arcStart, c.arc, tolerance));
+                    // 角の頂点は生サンプルそのものを使い、折れ位置を正確に残す
+                    const raw = rawPoints[c.idx];
+                    pts.push({ x: raw.x, y: raw.y, corner: true });
+                    arcStart = c.arc;
+                });
+                pts.push(...simplifyArcRange(arcStart, totalLen, tolerance));
+                pts.push(last);
+                return pts;
+            };
+            let result = buildPoints(tol);
+            // 複雑な軌跡でもポイントが増えすぎたら許容ずれを広げて間引く
+            while (result.length > 9 && tol < 1.2) {
+                tol *= 1.6;
+                result = buildPoints(tol);
+            }
+
+            // 近すぎる中間点（角・端点以外）は落として、つかみやすい間隔にする
+            const spaced = [];
+            result.forEach((pt, i) => {
+                const prev = spaced[spaced.length - 1];
+                const isLast = i === result.length - 1;
+                if (prev && !pt.corner && !isLast
+                    && Math.hypot(pt.x - prev.x, pt.y - prev.y) < 0.22) {
                     return;
                 }
-                result.push(item);
+                spaced.push(pt);
             });
-            return result.map(item => item.pt);
+            return spaced.length >= 2 ? spaced : [first, last];
+        }
+
+        // ==========================================
+        // 9.5 ポイント編集（追加・削除・角／丸切替）
+        // ==========================================
+        function getSelectedLine() {
+            if (!selectedItem || selectedItem.kind !== 'line') return null;
+            const frame = frames[currentFrameIndex];
+            if (!frame) return null;
+            return frame.lines.find(l => l.id === selectedItem.id) || null;
+        }
+
+        // 選択中の中間ポイント（ラインが変わっていたら無効）
+        function getValidSelectedPoint() {
+            const line = getSelectedLine();
+            if (!line || !selectedPoint || selectedPoint.lineId !== line.id) return null;
+            const pts = ensureLinePoints(line);
+            const idx = selectedPoint.index;
+            if (idx <= 0 || idx >= pts.length - 1) return null;
+            return { line, index: idx, point: pts[idx] };
+        }
+
+        function updatePointEditBar() {
+            const bar = document.getElementById('point-edit-bar');
+            if (!bar) return;
+            const line = getSelectedLine();
+            if (!line || line.type === 'pass' || isPlaying) {
+                bar.classList.add('hidden');
+                return;
+            }
+            const pts = ensureLinePoints(line);
+            const chosen = getValidSelectedPoint();
+            bar.classList.remove('hidden');
+            const label = document.getElementById('point-edit-label');
+            const toggleBtn = document.getElementById('btn-point-toggle');
+            const deleteBtn = document.getElementById('btn-point-delete');
+            if (label) {
+                label.textContent = chosen
+                    ? (chosen.point.corner ? '◆ 角の点を選択中' : '○ 滑らかな点を選択中')
+                    : ('ポイント ' + pts.length + '個・点をタップで選択');
+            }
+            if (toggleBtn) {
+                toggleBtn.disabled = !chosen;
+                toggleBtn.textContent = chosen && chosen.point.corner ? '丸にする' : '角にする';
+            }
+            if (deleteBtn) deleteBtn.disabled = !chosen;
+        }
+
+        // 曲線上の最も近い位置（区間番号と、曲線上の正確な座標）を返す
+        function nearestOnLineCurve(line, mPos) {
+            const pts = ensureLinePoints(line);
+            if (pts.length < 2) return null;
+            const samples = sampleLinePointsDetailed(pts, 32);
+            let best = null;
+            samples.forEach(sample => {
+                const d = Math.hypot(sample.x - mPos.x, sample.y - mPos.y);
+                if (!best || d < best.dist) {
+                    best = { seg: sample.seg, point: { x: sample.x, y: sample.y }, dist: d };
+                }
+            });
+            return best;
+        }
+
+        // 区間 seg（points[seg]〜points[seg+1]）の間に中間点を追加する。
+        // 追加位置は曲線上の点なので、追加した瞬間に形はほとんど変わらない。
+        function insertPointIntoLine(line, seg, ptMeters) {
+            const pts = ensureLinePoints(line);
+            if (seg < 0 || seg >= pts.length - 1) return -1;
+            const near = (a) => Math.hypot(ptMeters.x - a.x, ptMeters.y - a.y) < 0.2;
+            if (near(pts[seg]) || near(pts[seg + 1])) return -1;
+            pts.splice(seg + 1, 0, { x: ptMeters.x, y: ptMeters.y, corner: false });
+            syncLineEndpoints(line);
+            return seg + 1;
+        }
+
+        // 線上の指定位置（タップ／メニュー位置）にポイントを追加する
+        function addPointToLineAt(line, mPos) {
+            if (!line || line.type === 'pass') return false;
+            const nearest = nearestOnLineCurve(line, mPos);
+            if (!nearest) return false;
+            pushUndoState();
+            const idx = insertPointIntoLine(line, nearest.seg, nearest.point);
+            if (idx < 0) {
+                undoStack.pop();
+                showToast('その近くには既にポイントがあります');
+                return false;
+            }
+            selectedItem = { kind: 'line', id: line.id };
+            selectedPoint = { lineId: line.id, index: idx };
+            renderAll();
+            showToast('ポイントを追加しました。ドラッグで移動できます');
+            return true;
+        }
+
+        // 編集バーの「＋ ポイント追加」: 最も長い区間の真ん中（曲線上）に追加する
+        function addPointToSelectedLine() {
+            const line = getSelectedLine();
+            if (!line || line.type === 'pass') return;
+            const pts = ensureLinePoints(line);
+            const samples = sampleLinePointsDetailed(pts, 32);
+            const segArc = new Array(pts.length - 1).fill(0);
+            for (let i = 1; i < samples.length; i++) {
+                segArc[samples[i].seg] += Math.hypot(
+                    samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y);
+            }
+            let seg = 0;
+            segArc.forEach((arc, i) => { if (arc > segArc[seg]) seg = i; });
+            if (segArc[seg] < 0.3) {
+                showToast('これ以上ポイントを増やせません');
+                return;
+            }
+            let acc = 0;
+            let midSample = samples[samples.length - 1];
+            for (let i = 1; i < samples.length; i++) {
+                if (samples[i].seg !== seg) continue;
+                acc += Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y);
+                if (acc >= segArc[seg] / 2) { midSample = samples[i]; break; }
+            }
+            pushUndoState();
+            const idx = insertPointIntoLine(line, seg, midSample);
+            if (idx < 0) {
+                undoStack.pop();
+                showToast('その近くには既にポイントがあります');
+                return;
+            }
+            selectedPoint = { lineId: line.id, index: idx };
+            renderAll();
+            showToast('ポイントを追加しました。ドラッグで移動できます');
+        }
+
+        function toggleLinePointCorner(line, index) {
+            if (!line || line.type === 'pass') return false;
+            const pts = ensureLinePoints(line);
+            if (index <= 0 || index >= pts.length - 1) return false;
+            pushUndoState();
+            pts[index].corner = !pts[index].corner;
+            selectedItem = { kind: 'line', id: line.id };
+            selectedPoint = { lineId: line.id, index };
+            renderAll();
+            showToast(pts[index].corner
+                ? '◆ 角の点にしました（鋭く折れます）'
+                : '○ 丸い点にしました（滑らかに曲がります）');
+            return true;
+        }
+
+        function toggleSelectedPointCorner() {
+            const chosen = getValidSelectedPoint();
+            if (chosen) toggleLinePointCorner(chosen.line, chosen.index);
+        }
+
+        function deleteLinePoint(line, index) {
+            if (!line || line.type === 'pass') return false;
+            const pts = ensureLinePoints(line);
+            if (index <= 0 || index >= pts.length - 1 || pts.length <= 2) return false;
+            pushUndoState();
+            pts.splice(index, 1);
+            syncLineEndpoints(line);
+            selectedItem = { kind: 'line', id: line.id };
+            selectedPoint = null;
+            renderAll();
+            showToast('ポイントを削除しました');
+            return true;
+        }
+
+        function deleteSelectedPoint() {
+            const chosen = getValidSelectedPoint();
+            if (chosen) deleteLinePoint(chosen.line, chosen.index);
+        }
+
+        // 画面座標に最も近いポイント番号（つかみやすいよう半径は大きめ）
+        function findLinePointAtPx(line, px, py, toPx, radiusPx = 22) {
+            const pts = ensureLinePoints(line);
+            let bestIdx = -1;
+            let bestDist = Infinity;
+            pts.forEach((pt, i) => {
+                const pos = toPx(pt.x, pt.y);
+                const d = Math.hypot(px - pos.x, py - pos.y);
+                if (d <= radiusPx && d < bestDist) {
+                    bestDist = d;
+                    bestIdx = i;
+                }
+            });
+            return bestIdx;
         }
 
         // ==========================================
         // 10. キャンバス上のポインター操作（移動・ボール保持切替・描画・長押し＆右クリック）
         // ==========================================
         function distToLineMetersOrPx(px, py, line, toPx) {
-            const ctrlPx = getLineControlPointsMeters(line).map(pt => toPx(pt.x, pt.y));
+            const ctrlPx = getLineControlPointsMeters(line)
+                .map(pt => ({ ...toPx(pt.x, pt.y), corner: pt.corner === true }));
             const pts = line.type === 'pass' ? ctrlPx : sampleCatmullRomSpline(ctrlPx, 14);
             let minDist = Infinity;
             for (let i = 0; i < pts.length; i++) {
@@ -2378,10 +2780,38 @@
 
         function openContextMenuAt(clientX, clientY) {
             if (isPlaying) stopPlayback();
-            const hit = hitTestCanvasAt(clientX, clientY);
-            if (hit) {
-                selectedItem = { kind: hit.kind, id: hit.id };
-                renderAll();
+            contextMenuState = null;
+
+            // 選択中ラインのポイント上なら、そのポイントのメニューを出す
+            const rect = canvas.getBoundingClientRect();
+            const px = clientX - rect.left;
+            const py = clientY - rect.top;
+            const tf = getCanvasMetricTransform(rect.width, rect.height);
+            const frame = frames[currentFrameIndex];
+            let pointLine = getSelectedLine();
+            let pointIndex = pointLine ? findLinePointAtPx(pointLine, px, py, tf.toPx, 24) : -1;
+
+            if (pointIndex < 0) {
+                const hit = hitTestCanvasAt(clientX, clientY);
+                if (hit) {
+                    selectedItem = { kind: hit.kind, id: hit.id };
+                    if (hit.kind !== 'line') selectedPoint = null;
+                    renderAll();
+                }
+                pointLine = getSelectedLine();
+                pointIndex = pointLine ? findLinePointAtPx(pointLine, px, py, tf.toPx, 24) : -1;
+            }
+
+            const isMidPoint = pointLine && pointLine.type !== 'pass' && pointIndex > 0
+                && pointIndex < ensureLinePoints(pointLine).length - 1;
+            const onLineBody = pointLine && pointLine.type !== 'pass' && pointIndex < 0
+                && distToLineMetersOrPx(px, py, pointLine, tf.toPx) <= 16;
+            if (pointLine && (isMidPoint || onLineBody)) {
+                contextMenuState = { lineId: pointLine.id, pointIndex, clientX, clientY };
+                if (isMidPoint) {
+                    selectedPoint = { lineId: pointLine.id, index: pointIndex };
+                    renderAll();
+                }
             }
 
             const menu = document.getElementById('context-menu');
@@ -2389,6 +2819,10 @@
             const delBtn = document.getElementById('ctx-delete');
             const divEl = document.getElementById('ctx-divider');
             const undoBtn = document.getElementById('ctx-undo');
+            const addBtn = document.getElementById('ctx-point-add');
+            const toggleBtn = document.getElementById('ctx-point-toggle');
+            const toggleLabel = document.getElementById('ctx-point-toggle-label');
+            const pointDelBtn = document.getElementById('ctx-point-delete');
 
             if (selectedItem) {
                 dupBtn.classList.remove('hidden');
@@ -2398,6 +2832,14 @@
                 dupBtn.classList.add('hidden');
                 delBtn.classList.add('hidden');
                 divEl.classList.add('hidden');
+            }
+            if (addBtn) addBtn.classList.toggle('hidden', !onLineBody);
+            if (toggleBtn) toggleBtn.classList.toggle('hidden', !isMidPoint);
+            if (pointDelBtn) pointDelBtn.classList.toggle('hidden', !isMidPoint);
+            if (isMidPoint && toggleLabel) {
+                toggleLabel.textContent = ensureLinePoints(pointLine)[pointIndex].corner
+                    ? '丸い点にする（滑らかに曲がる）'
+                    : '角の点にする（鋭く折れる）';
             }
 
             if (undoStack.length > 0) {
@@ -2445,12 +2887,25 @@
 
         function contextMenuAction(action) {
             hideContextMenu();
+            const state = contextMenuState;
+            contextMenuState = null;
+            const frame = frames[currentFrameIndex];
+            const line = state && frame
+                ? frame.lines.find(l => l.id === state.lineId) : null;
             if (action === 'delete') {
                 deleteSelectedItem();
             } else if (action === 'duplicate') {
                 duplicateSelectedItem();
             } else if (action === 'undo') {
                 undoLastAction();
+            } else if (action === 'point-add' && line) {
+                const rect = canvas.getBoundingClientRect();
+                const mPos = pxToMeters(state.clientX - rect.left, state.clientY - rect.top);
+                addPointToLineAt(line, mPos);
+            } else if (action === 'point-toggle' && line) {
+                toggleLinePointCorner(line, state.pointIndex);
+            } else if (action === 'point-delete' && line) {
+                deleteLinePoint(line, state.pointIndex);
             }
         }
 
@@ -2466,6 +2921,7 @@
             if (selectedItem.kind === 'line') {
                 const orig = frame.lines.find(l => l.id === selectedItem.id);
                 if (!orig) return;
+                ensureLinePoints(orig);
                 const copy = cloneFrameData(orig);
                 copy.id = 'line_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
                 const shiftX = orig.end.x < dims.w - 1.0 ? 0.55 : -0.55;
@@ -2477,14 +2933,14 @@
                 if (Array.isArray(copy.points)) {
                     copy.points = copy.points.map(pt => ({
                         x: clamp(pt.x + shiftX, minX, maxX),
-                        y: clamp(pt.y + shiftY, minY, maxY)
+                        y: clamp(pt.y + shiftY, minY, maxY),
+                        corner: pt.corner === true
                     }));
-                } else if (copy.cp) {
-                    copy.cp.x = clamp(copy.cp.x + shiftX, minX, maxX);
-                    copy.cp.y = clamp(copy.cp.y + shiftY, minY, maxY);
+                    syncLineEndpoints(copy);
                 }
                 frame.lines.push(copy);
                 selectedItem = { kind: 'line', id: copy.id };
+                selectedPoint = null;
                 renderAll();
                 showToast('ラインを複製しました');
             } else if (selectedItem.kind === 'mark') {
@@ -2536,6 +2992,9 @@
             pointerState.startClientX = e.clientX;
             pointerState.startClientY = e.clientY;
             pointerState.moved = false;
+            pointerState.undoPushed = false;
+            pointerState.insertCandidate = null;
+            pointerState.targetPointIndex = null;
 
             // タッチ／Apple Pencil／左ボタン長押し判定（460ms）
             const startX = e.clientX;
@@ -2545,46 +3004,29 @@
                     contextMenuOpenedByLongPress = true;
                     pointerState.active = false;
                     pointerState.mode = null;
+                    pointerState.insertCandidate = null;
+                    pointerState.targetPointIndex = null;
                     openContextMenuAt(startX, startY);
                 }
             }, 460);
 
-            // 1. 選択中ラインの制御ハンドル判定（描画ツール選択中でもそのまま調整可能。DHO配置時は除く）
+            // 1. 選択中ラインのポイント判定（描画ツール選択中でもそのまま調整可能。DHO配置時は除く）
+            //    ドラッグで移動、タップでポイント選択、ダブルタップで角／丸切替。
             if (activeTool !== 'dho' && selectedItem && selectedItem.kind === 'line') {
                 const line = frame.lines.find(l => l.id === selectedItem.id);
                 if (line) {
-                    if (!Array.isArray(line.points)) {
-                        line.points = getLineControlPointsMeters(line);
-                    }
-                    const ctrlPx = line.points.map(pt => toPx(pt.x, pt.y));
-
-                    // 中間制御ハンドル優先チェック
-                    if (line.type !== 'pass') {
-                        for (let idx = 1; idx < ctrlPx.length - 1; idx++) {
-                            if (Math.hypot(px - ctrlPx[idx].x, py - ctrlPx[idx].y) <= 15) {
-                                pushUndoState();
-                                pointerState.mode = 'drag-line-point';
-                                pointerState.targetId = line.id;
-                                pointerState.targetPointIndex = idx;
-                                return;
-                            }
-                        }
-                    }
-
-                    const p0 = ctrlPx[0];
-                    const pLast = ctrlPx[ctrlPx.length - 1];
-                    if (Math.hypot(px - p0.x, py - p0.y) <= 15) {
-                        pushUndoState();
+                    const idx = findLinePointAtPx(line, px, py, toPx, 22);
+                    if (idx >= 0) {
+                        const pts = ensureLinePoints(line);
+                        selectedPoint = (idx > 0 && idx < pts.length - 1)
+                            ? { lineId: line.id, index: idx } : null;
                         pointerState.mode = 'drag-line-point';
                         pointerState.targetId = line.id;
-                        pointerState.targetPointIndex = 0;
-                        return;
-                    }
-                    if (Math.hypot(px - pLast.x, py - pLast.y) <= 15) {
-                        pushUndoState();
-                        pointerState.mode = 'drag-line-point';
-                        pointerState.targetId = line.id;
-                        pointerState.targetPointIndex = ctrlPx.length - 1;
+                        pointerState.targetPointIndex = idx;
+                        // つかんだ位置とポイント中心のずれを保ち、タップで跳ねないようにする
+                        pointerState.offsetX = pts[idx].x - mPos.x;
+                        pointerState.offsetY = pts[idx].y - mPos.y;
+                        renderAll();
                         return;
                     }
                 }
@@ -2632,6 +3074,7 @@
                     const entPx = toPx(ent.x, ent.y);
                     if (Math.hypot(px - entPx.x, py - entPx.y) <= 22) {
                         selectedItem = { kind: 'entity', id: ent.id };
+                        selectedPoint = null;
                         pointerState.mode = 'drag-entity';
                         pointerState.targetId = ent.id;
                         pointerState.offsetX = ent.x - mPos.x;
@@ -2655,18 +3098,29 @@
                     return;
                 }
 
-                // 戦術ラインのヒットテスト
+                // 戦術ラインのヒットテスト。
+                // 既に選択中の線をタップしたら、その場所にポイントを追加する
+                // （長押しメニューと競合しないよう、追加は指を離した時点で確定）。
                 for (let i = frame.lines.length - 1; i >= 0; i--) {
                     const line = frame.lines[i];
-                    if (distToLineMetersOrPx(px, py, line, toPx) <= 12) {
+                    if (distToLineMetersOrPx(px, py, line, toPx) <= 14) {
+                        const wasSelected = selectedItem && selectedItem.kind === 'line'
+                            && selectedItem.id === line.id;
+                        if (!wasSelected) selectedPoint = null;
                         selectedItem = { kind: 'line', id: line.id };
                         pointerState.mode = null;
+                        if (wasSelected && line.type !== 'pass') {
+                            pointerState.insertCandidate = {
+                                lineId: line.id, clientX: e.clientX, clientY: e.clientY
+                            };
+                        }
                         renderAll();
                         return;
                     }
                 }
 
                 selectedItem = null;
+                selectedPoint = null;
                 pointerState.mode = null;
                 renderAll();
                 return;
@@ -2735,15 +3189,28 @@
                     }
                 }
             } else if (pointerState.mode === 'drag-line-point') {
-                pointerState.moved = true;
-                const line = frame.lines.find(l => l.id === pointerState.targetId);
-                if (line && Array.isArray(line.points)) {
-                    const idx = pointerState.targetPointIndex;
-                    if (idx >= 0 && idx < line.points.length) {
-                        line.points[idx] = { ...mPos };
-                        line.start = { ...line.points[0] };
-                        line.end = { ...line.points[line.points.length - 1] };
-                        renderMainCanvas();
+                // 少し動いてからドラッグ確定（タップ選択・ダブルタップ切替と区別する）
+                if (!pointerState.moved && moveDistPx > 4) {
+                    if (!pointerState.undoPushed) {
+                        pushUndoState();
+                        pointerState.undoPushed = true;
+                    }
+                    pointerState.moved = true;
+                }
+                if (pointerState.moved) {
+                    const line = frame.lines.find(l => l.id === pointerState.targetId);
+                    if (line) {
+                        const pts = ensureLinePoints(line);
+                        const idx = pointerState.targetPointIndex;
+                        if (idx >= 0 && idx < pts.length) {
+                            pts[idx] = {
+                                x: clamp(mPos.x + pointerState.offsetX, -m.left + 0.15, dims.w + m.right - 0.15),
+                                y: clamp(mPos.y + pointerState.offsetY, -m.top + 0.15, dims.h + m.bottom - 0.15),
+                                corner: pts[idx].corner === true
+                            };
+                            syncLineEndpoints(line);
+                            renderMainCanvas();
+                        }
                     }
                 }
             } else if (pointerState.mode === 'draw-line') {
@@ -2778,8 +3245,36 @@
             if (!pointerState.active) return;
             const frame = frames[currentFrameIndex];
 
-            // プレイヤーをドラッグせずにクリック（タップ）したときはボール保持／非保持を切替
-            if (pointerState.mode === 'drag-entity' && !pointerState.moved) {
+            if (pointerState.insertCandidate && !pointerState.moved) {
+                // 選択中の線をタップ: その場所（曲線上）にポイントを追加する
+                const cand = pointerState.insertCandidate;
+                const line = frame.lines.find(l => l.id === cand.lineId);
+                if (line) {
+                    const rect = canvas.getBoundingClientRect();
+                    const mPos = pxToMeters(cand.clientX - rect.left, cand.clientY - rect.top);
+                    addPointToLineAt(line, mPos);
+                }
+            } else if (pointerState.mode === 'drag-line-point' && !pointerState.moved) {
+                // ポイントをタップ: 選択。続けてダブルタップで角／丸を切り替える
+                const line = frame.lines.find(l => l.id === pointerState.targetId);
+                const idx = pointerState.targetPointIndex;
+                if (line && idx > 0 && idx < ensureLinePoints(line).length - 1) {
+                    const now = Date.now();
+                    const isDouble = lastPointTap && lastPointTap.lineId === line.id
+                        && lastPointTap.index === idx && now - lastPointTap.time < 400;
+                    if (isDouble) {
+                        lastPointTap = null;
+                        toggleLinePointCorner(line, idx);
+                    } else {
+                        lastPointTap = { lineId: line.id, index: idx, time: now };
+                        selectedPoint = { lineId: line.id, index: idx };
+                        renderAll();
+                    }
+                } else {
+                    renderAll();
+                }
+            } else if (pointerState.mode === 'drag-entity' && !pointerState.moved) {
+                // プレイヤーをドラッグせずにクリック（タップ）したときはボール保持／非保持を切替
                 const ent = frame.entities.find(item => item.id === pointerState.targetId);
                 if (ent && ent.role !== 'ball') {
                     pushUndoState();
@@ -2807,19 +3302,26 @@
                 if (dist >= 0.35 || totalPathLen >= 0.5) {
                     pushUndoState();
                     const finalPts = activeTool === 'pass'
-                        ? [{ ...pointerState.drawStart }, { ...pointerState.drawCurrent }]
-                        : smoothFreehandControlPoints(pointerState.drawPoints);
+                        ? [{ ...pointerState.drawStart, corner: false },
+                           { ...pointerState.drawCurrent, corner: false }]
+                        : extractLinePointsFromFreehand(pointerState.drawPoints);
 
                     const newLine = {
                         id: 'line_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
                         type: activeTool,
                         color: LINE_COLOR,
-                        start: { ...finalPts[0] },
-                        points: finalPts,
-                        end: { ...finalPts[finalPts.length - 1] }
+                        start: { x: finalPts[0].x, y: finalPts[0].y },
+                        points: finalPts.map(pt => ({
+                            x: pt.x, y: pt.y, corner: pt.corner === true
+                        })),
+                        end: {
+                            x: finalPts[finalPts.length - 1].x,
+                            y: finalPts[finalPts.length - 1].y
+                        }
                     };
                     frame.lines.push(newLine);
                     selectedItem = { kind: 'line', id: newLine.id };
+                    selectedPoint = null;
                 }
                 renderAll();
             } else if (pointerState.moved) {
@@ -2834,6 +3336,8 @@
             pointerState.drawPoints = [];
             pointerState.undoPushed = false;
             pointerState.placedMark = false;
+            pointerState.insertCandidate = null;
+            pointerState.targetPointIndex = null;
         }
 
         // ==========================================
@@ -2908,6 +3412,8 @@
             }
             isPlaying = true;
             selectedItem = null;
+            selectedPoint = null;
+            updatePointEditBar();
             animStartTime = performance.now();
             updatePlayButtonUI();
             animRequestId = requestAnimationFrame(animationStep);
@@ -2953,25 +3459,13 @@
             return Math.hypot(a.x - b.x, a.y - b.y);
         }
 
-        // 描画時と同じ制御点列を返す（passは直線、それ以外はpoints優先）
+        // 描画時と同じポイント列（角フラグ含む）を返す。
+        // 旧形式のラインもここでポイント列へ変換されるため、再生経路は
+        // 描画・サムネイル・PDFとまったく同じ曲線／折れ線になる。
         function getAnimLineControlPoints(line) {
             if (!line) return [];
-            const finite = pt => pt && isFinite(pt.x) && isFinite(pt.y);
-            const copy = pt => ({ x: Number(pt.x), y: Number(pt.y) });
-            if (line.type === 'pass') {
-                return (finite(line.start) && finite(line.end))
-                    ? [copy(line.start), copy(line.end)] : [];
-            }
-            if (Array.isArray(line.points) && line.points.length >= 2 && line.points.every(finite)) {
-                return line.points.map(copy);
-            }
-            if (finite(line.start) && finite(line.cp) && finite(line.end)) {
-                return [copy(line.start), copy(line.cp), copy(line.end)];
-            }
-            if (finite(line.start) && finite(line.end)) {
-                return [copy(line.start), copy(line.end)];
-            }
-            return [];
+            const pts = normalizeLinePoints(line);
+            return pts ? pts.map(pt => ({ x: pt.x, y: pt.y, corner: pt.corner === true })) : [];
         }
 
         function buildArcLengthPath(points) {
@@ -5096,7 +5590,7 @@
                 series: meta.series,
                 courtView,
                 oobPadding,
-                frames,
+                frames: normalizeFrames(cloneFrameData(frames)),
                 savedPlaybooks,
                 playbookTombstones,
                 presetOverrides,
