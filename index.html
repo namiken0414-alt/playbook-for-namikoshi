@@ -285,7 +285,6 @@
         @media (max-width:560px){#line-type-picker{gap:3px;padding:4px}.line-type-btn{min-width:50px;min-height:44px;padding:5px 5px;font-size:10px}}
         /* 長押しメニュー内の線の種類切替（ピッカーを閉じた後でも直せるように） */
         #ctx-line-types.hidden{display:none}
-        .ctx-line-type-label{font-size:10px;font-weight:800;letter-spacing:.08em;color:#94a3b8;padding:2px 4px 5px}
         .ctx-line-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
         .ctx-line-type-btn{padding:7px 4px;border-radius:9px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;font-size:10.5px;font-weight:900;white-space:nowrap}
         .ctx-line-type-btn:active{transform:scale(.96)}
@@ -534,7 +533,7 @@
                         </button>
                     </div>
                     <p class="text-[10px] text-slate-400 leading-relaxed mt-2 px-1">
-                        線を描き終えると、線の近くに MOVE / PASS / SCREEN / DRIBBLE が出るので、種類は後から選べます（描く前に選んでおくこともできます）。線を選択するとポイントが表示され、○は滑らかな点、◆は鋭く折れる角の点です。選択ツールで選択中の線をタップするとポイントを追加でき、点をダブルタップすると角／丸を切り替えられます。
+                        線を選択するとポイントが表示され、○は滑らかな点、◆は鋭く折れる角の点です。選択ツールで選択中の線をタップするとポイントを追加でき、点をダブルタップすると角／丸を切り替えられます。
                     </p>
                 </div>
 
@@ -617,7 +616,6 @@
             <div id="context-menu"
                 class="hidden fixed z-50 min-w-[148px] bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl shadow-2xl p-1.5 space-y-1">
                 <div id="ctx-line-types" class="hidden">
-                    <div class="ctx-line-type-label">線の種類</div>
                     <div class="ctx-line-type-grid" role="group" aria-label="線の種類">
                         <button type="button" class="ctx-line-type-btn" data-ctx-line-type="cut" aria-pressed="false" onclick="contextMenuLineType('cut')">MOVE</button>
                         <button type="button" class="ctx-line-type-btn" data-ctx-line-type="pass" aria-pressed="false" onclick="contextMenuLineType('pass')">PASS</button>
@@ -2786,9 +2784,7 @@
             hideContextMenu();
             const line = getSelectedLine();
             if (!line || !LINE_TYPE_LABELS[type]) return;
-            if (changeLineType(line, type, true)) {
-                showToast(`${LINE_TYPE_LABELS[type]} にしました`);
-            }
+            changeLineType(line, type, true);
             setActiveTool(type);
             renderAll();
         }
