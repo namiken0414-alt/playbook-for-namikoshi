@@ -218,17 +218,6 @@
         #sync-status-pill[data-state="offline"] .sync-status-dot,#sync-status-pill[data-state="error"] .sync-status-dot,#sync-status-pill[data-state="unavailable"] .sync-status-dot{background:#d13936}
         @media (max-width:720px){#sync-status-pill{padding:6px 8px;font-size:10.5px}.home-account{margin-top:18px}.google-login-btn{min-height:50px}}
         @media (max-width:560px){.home-user-card{flex-wrap:wrap}.home-user-main{flex:1 1 calc(100% - 54px)}.home-logout-btn{flex:1}}
-        /* 新規作成の確認ダイアログ（confirm()は使わない） */
-        #home-confirm{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,.72)}
-        #home-confirm.is-open{display:flex}
-        .home-confirm-card{width:min(420px,100%);background:#0f172a;border:1px solid #475569;border-radius:20px;padding:22px;box-shadow:0 28px 56px rgba(0,0,0,.6);color:#f1f5f9}
-        .home-confirm-title{font-size:17px;font-weight:900;margin-bottom:8px}
-        .home-confirm-text{font-size:13.5px;line-height:1.7;color:#cbd5e1}
-        .home-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
-        .home-confirm-btn{min-height:50px;padding:12px 10px;border-radius:13px;font-size:14px;font-weight:900}
-        .home-confirm-cancel{background:#1e293b;border:1px solid #475569;color:#f1f5f9}
-        .home-confirm-ok{background:#d13936;color:#fff}
-        @media (hover:hover){.home-confirm-cancel:hover{background:#334155}.home-confirm-ok:hover{background:#b52e2b}}
         #btn-home{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:#5f0822;border:1px solid rgba(238,185,65,.65);color:#fff;font-size:12px;font-weight:800;flex-shrink:0;transition:background-color .15s}
         #btn-home:active{transform:scale(.95)}
         @media (hover:hover){#btn-home:hover{background:#7d0d30}}
@@ -344,18 +333,6 @@
             <button type="button" id="home-btn-continue" class="home-continue" onclick="continueFromHome()">作戦盤を開く</button>
         </div>
     </section>
-
-    <!-- 新規プレー作成の確認（編集中の内容がある時だけ） -->
-    <div id="home-confirm" onclick="if(event.target===this)closeHomeConfirm()" role="alertdialog" aria-modal="true" aria-labelledby="home-confirm-title" aria-describedby="home-confirm-text" aria-hidden="true">
-        <div class="home-confirm-card">
-            <div id="home-confirm-title" class="home-confirm-title">編集中のプレーを消して新規作成しますか？</div>
-            <p id="home-confirm-text" class="home-confirm-text">作戦盤にある現在の配置・ライン・フレームは消えます。保存済みPLAYBOOKの一覧は消えません。</p>
-            <div class="home-confirm-actions">
-                <button type="button" id="home-confirm-cancel" class="home-confirm-btn home-confirm-cancel" onclick="closeHomeConfirm()">キャンセル</button>
-                <button type="button" id="home-confirm-ok" class="home-confirm-btn home-confirm-ok" onclick="confirmStartNewPlay()">消して新規作成</button>
-            </div>
-        </div>
-    </div>
 
     <!-- トップヘッダーバー -->
     <header class="h-14 shrink-0 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between gap-2 z-20">
@@ -1139,6 +1116,16 @@
             }, 1800);
         }
 
+        // 新規プレーは選手・ボール・ライン・マークの無い、まっさらなコートから始める
+        function createEmptyFrame() {
+            return {
+                id: 'frame_' + Date.now(),
+                entities: [],
+                lines: [],
+                marks: []
+            };
+        }
+
         function createDefaultInitialFrame() {
             return {
                 id: 'frame_' + Date.now(),
@@ -1326,8 +1313,8 @@
         // ==========================================
         // ホーム画面（トップ）と作戦盤の行き来
         // ==========================================
-        // 初期配置から何か変わっているか（ライン・マーク・複数フレーム・選手移動・
-        // プレー名・保存済み編集中）。新規作成で消えるものがある時だけ確認を出す。
+        // 作戦盤に続きがあるか（ホームの「作戦盤を開く」の表示用）。
+        // 空のコート（新規プレー直後）と初期配置のままなら「続き」は無い。
         function hasWorkInProgress() {
             if (editingPlaybookId) return true;
             const nameEl = document.getElementById('play-name');
@@ -1335,6 +1322,7 @@
             if (!Array.isArray(frames) || frames.length !== 1) return true;
             const frame = frames[0];
             if ((frame.lines && frame.lines.length > 0) || frameMarks(frame).length > 0) return true;
+            if (!Array.isArray(frame.entities) || frame.entities.length === 0) return false;
             const defaults = createDefaultInitialFrame().entities;
             if (!Array.isArray(frame.entities) || frame.entities.length !== defaults.length) return true;
             return frame.entities.some(ent => {
@@ -1363,7 +1351,6 @@
             hideContextMenu();
             closeSettingsPanel();
             closePlaybookDrawer();
-            closeHomeConfirm();
             homeScreenOpen = true;
             document.body.classList.add('home-open');
             const home = document.getElementById('home-screen');
@@ -1376,7 +1363,6 @@
             document.body.classList.remove('home-open');
             const home = document.getElementById('home-screen');
             if (home) home.classList.add('home-hidden');
-            closeHomeConfirm();
             // ホームの下でサイズが変わっていた場合に備えて測り直す
             resizeCourtCanvas();
             renderAll();
@@ -1391,43 +1377,26 @@
             openPlaybookDrawer();
         }
 
+        // 確認は出さず、即座に何も無いコートだけを表示する
         function startNewPlayFromHome() {
-            if (hasWorkInProgress()) {
-                const dlg = document.getElementById('home-confirm');
-                if (dlg) {
-                    dlg.classList.add('is-open');
-                    dlg.setAttribute('aria-hidden', 'false');
-                    const cancel = document.getElementById('home-confirm-cancel');
-                    if (cancel) cancel.focus({ preventScroll: true });
-                }
-                return;
-            }
-            doStartNewPlay();
-        }
-
-        function closeHomeConfirm() {
-            const dlg = document.getElementById('home-confirm');
-            if (dlg) {
-                dlg.classList.remove('is-open');
-                dlg.setAttribute('aria-hidden', 'true');
-            }
-        }
-
-        function confirmStartNewPlay() {
-            closeHomeConfirm();
             doStartNewPlay();
         }
 
         function doStartNewPlay() {
             if (isPlaying) stopPlayback();
-            frames = [createDefaultInitialFrame()];
+            hideContextMenu();
+            frames = [createEmptyFrame()];
             currentFrameIndex = 0;
             undoStack = [];
             selectedItem = null;
+            selectedPoint = null;
+            lastPointTap = null;
+            selectedPresetId = null;
             editingPlaybookId = null;
             const nameEl = document.getElementById('play-name');
             if (nameEl) nameEl.value = '';
             setActiveTool('select');
+            updatePresetUI();
             updateEditingUI();
             renderSavedPlaybooksList();
             hideHomeScreen();
@@ -1467,7 +1436,6 @@
         function onKeyDown(e) {
             if (homeScreenOpen) {
                 // ホーム表示中は作戦盤のショートカット（再生・削除等）を効かせない
-                if (e.key === 'Escape') closeHomeConfirm();
                 return;
             }
             if (e.key === 'Escape') {
