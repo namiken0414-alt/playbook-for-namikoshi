@@ -3667,8 +3667,8 @@
                 id: 'frame_' + Date.now(),
                 entities: nextEntities,
                 lines: [],
-                // DHOマークは次フレームへ引き継ぐ
-                marks: cloneFrameData(frameMarks(curr))
+                // DHOマークは次フレームへ引き継がない（置いたフレームだけに表示）
+                marks: []
             };
             frames.splice(currentFrameIndex + 1, 0, newFrame);
             currentFrameIndex++;
